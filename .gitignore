@@ -1,0 +1,3 @@
+*.rbxlx.lock
+__pycache__/
+*.pyc
