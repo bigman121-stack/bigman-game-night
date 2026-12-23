@@ -99,10 +99,18 @@ def main() -> int:
             '<string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool>'
             "</Properties></Item>"
         )
+    # Use the modern chat (fixes "legacy chat system is being deprecated").
+    # ChatVersion enum: 0 = LegacyChatService, 1 = TextChatService.
+    items.append(
+        f'<Item class="TextChatService" referent="{ref()}"><Properties>'
+        '<string name="Name">TextChatService</string><token name="ChatVersion">1</token>'
+        "</Properties></Item>"
+    )
     xml = (
         '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
         'xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">'
+        + "<External>null</External><External>nil</External>"
         + "".join(items)
         + "</roblox>"
     )

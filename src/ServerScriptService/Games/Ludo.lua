@@ -260,7 +260,7 @@ function Game:BuildBoard()
 			local l = Instance.new("TextLabel")
 			l.Size = UDim2.fromScale(1, 1)
 			l.BackgroundTransparency = 1
-			l.Text = isStart and "▶" or "★"
+			l.Text = isStart and "▶" or "⭐"
 			l.TextScaled = true
 			l.Font = Enum.Font.GothamBlack
 			l.TextColor3 = isStart and WHITE or Color3.fromRGB(240, 170, 0)

@@ -293,7 +293,7 @@ local function updateHeader()
 		local pip = S.ui.pips[id]
 		if pip then
 			local w = S.wins[i] or 0
-			pip.stars.Text = string.rep("★", w) .. string.rep("☆", math.max(0, D.WINS_NEEDED - w))
+			pip.stars.Text = string.rep("⭐", w) .. string.rep("⚪", math.max(0, D.WINS_NEEDED - w))
 		end
 	end
 	S.ui.roundText.Text = S.round > 0 and ("ROUND " .. S.round) or "DEADEYE SHOOTOUT"
@@ -412,7 +412,7 @@ local function buildUI()
 			nm = string.sub(nm, 1, 10) .. "…"
 		end
 		local nameL = UI.Label(pip, nm, 12, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 0) })
-		local stars = UI.Label(pip, "☆☆", 14, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 15), TextColor3 = COL.gold })
+		local stars = UI.Label(pip, "⚪⚪", 14, { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 15), TextColor3 = COL.gold })
 		ui.pips[id] = { frame = pip, name = nameL, stars = stars }
 	end
 

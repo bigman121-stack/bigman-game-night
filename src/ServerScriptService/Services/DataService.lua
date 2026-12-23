@@ -5,12 +5,14 @@
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Net = require(Shared:WaitForChild("Net"))
+local Gifts = require(script.Parent:WaitForChild("Gifts"))
 
 local DataService = {}
 
@@ -36,7 +38,7 @@ local function defaultProfile()
 	for slot, items in pairs(Config.Cosmetics) do
 		owned[slot] = {}
 		for _, item in ipairs(items) do
-			if item.price == 0 and not item.robuxOnly then
+			if item.price == 0 and not item.robuxOnly and not item.levelOnly and not item.eventReward then
 				owned[slot][item.id] = true
 			end
 		end
@@ -59,6 +61,19 @@ local function defaultProfile()
 		lastDaily = 0,
 		lastFreeSpin = 0,
 		spins = 1, -- first spin is free
+		giftsPaid = {}, -- [gift id] = true once an owner gift (Gifts.lua) was paid
+		bought = {}, -- one-time products already bought, e.g. StarterPack
+		vipChest = 0, -- last time the VIP Skybox chest was opened
+		friendBonus = {}, -- [tostring(friendUserId)] = true once the play-with-a-friend bonus was paid
+		-- ProgressService (keys are strings: DataStores dislike sparse arrays)
+		quests = {}, -- { day, list, bonusPaid }
+		gifts = {}, -- { day, seconds, claimed = { ["1"] = true } }
+		levelClaimed = {}, -- ["5"] = true
+		playedBy = {}, -- [gameId] = matches finished
+		firstMatchDay = 0,
+		askedFavorite = false,
+		winterGifts = {}, -- gift hunt: { day, found = { g1 = true } }
+		seenUpdate = "", -- last Config.Version whose "what's new" screen was shown
 	}
 end
 
@@ -135,6 +150,9 @@ function DataService.HasPass(player: Player, key: string): boolean
 	if cache and cache[key] ~= nil then
 		return cache[key]
 	end
+	if Gifts.HasPass(player.UserId, key) then
+		return true
+	end
 	local pass = Monetization.Passes[key]
 	if not pass or pass.id == 0 then
 		return false
@@ -168,11 +186,38 @@ function DataService.GrantPass(player: Player, key: string)
 	DataService.Push(player)
 end
 
+-- Roblox policy: paid random items (Lucky Spins for Robux) must not be offered
+-- where they are restricted. Until Roblox answers, treat them as restricted.
+local policyCache: { [Player]: boolean } = {}
+function DataService.PaidRandomRestricted(player: Player): boolean
+	return policyCache[player] ~= false
+end
+local function loadPolicy(player: Player)
+	for attempt = 1, 4 do
+		local ok, info = pcall(function()
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if not player.Parent then
+			return
+		end
+		print("[DataService] paid random items restricted:", ok and type(info) == "table" and info.ArePaidRandomItemsRestricted, ok and "" or info)
+		if ok and type(info) == "table" then
+			policyCache[player] = info.ArePaidRandomItemsRestricted == true
+			DataService.Push(player)
+			return
+		end
+		task.wait(attempt * 2)
+	end
+end
+
 -- Sends the client everything the hub UI needs.
 function DataService.Push(player: Player)
 	local p = profiles[player]
 	if not p then
 		return
+	end
+	if DataService.BeforePush then
+		DataService.BeforePush(player, p) -- daily quests/gifts roll over
 	end
 	refreshLeaderstats(player)
 	local passes = {}
@@ -193,6 +238,15 @@ function DataService.Push(player: Player)
 		lastFreeSpin = p.lastFreeSpin,
 		spins = p.spins,
 		passes = passes,
+		bought = p.bought,
+		quests = p.quests,
+		gifts = p.gifts,
+		levelClaimed = p.levelClaimed,
+		playedBy = p.playedBy,
+		askedFavorite = p.askedFavorite,
+		winterGifts = p.winterGifts,
+		seenUpdate = p.seenUpdate,
+		noPaidRandom = DataService.PaidRandomRestricted(player),
 		serverTime = os.time(),
 	})
 end
@@ -310,6 +364,9 @@ local function load(player: Player)
 		warn("[DataService] load failed for", player.Name, "- progress this session won't be saved")
 	end
 	local p = reconcile(type(data) == "table" and data or defaultProfile())
+	if type(data) ~= "table" then
+		p.seenUpdate = Config.Version -- brand-new players don't need "what's new"
+	end
 	profiles[player] = p
 	setupLeaderstats(player, p)
 	-- Passes bought while offline grant their cosmetics now.
@@ -318,7 +375,23 @@ local function load(player: Player)
 			DataService.GrantPass(player, key)
 		end
 	end
+	-- Owner gifts: only when their real save loaded, so it can't pay twice.
+	local giftCoins, giftSpins
+	if ok then
+		giftCoins, giftSpins = Gifts.Pay(player.UserId, p)
+	end
 	DataService.Push(player)
+	task.spawn(loadPolicy, player)
+	if giftCoins then
+		task.spawn(DataService.Save, player)
+		task.delay(12, function()
+			if player.Parent then
+				local ev = Net.Get("HubEvent")
+				ev:FireClient(player, "Celebrate", { text = "🎁 YOU GOT A GIFT!" })
+				ev:FireClient(player, "Toast", { text = ("🎁 Every pass, +%d coins and +%d spins. Enjoy!"):format(giftCoins, giftSpins), kind = "good" })
+			end
+		end)
+	end
 end
 
 -- Top players for the hub leaderboard: { {name, wins}, ... }
@@ -364,6 +437,7 @@ function DataService.Init()
 		save(player)
 		profiles[player] = nil
 		passCache[player] = nil
+		policyCache[player] = nil
 		loadedOk[player] = nil
 	end)
 	game:BindToClose(function()

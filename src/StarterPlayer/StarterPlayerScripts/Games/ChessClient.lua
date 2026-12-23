@@ -275,10 +275,7 @@ local function buildUI()
 		Position = UDim2.new(1, -12, 0.5, 0),
 		Size = UDim2.fromOffset(250, 566),
 	})
-	local sc = Instance.new("UIScale")
-	local vp = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-	sc.Scale = math.clamp(vp.Y / 780, 0.5, 1)
-	sc.Parent = panel
+	-- (small screens are handled by UI.Screen's global scaling now)
 
 	local oppSeat = (ctx.seatIndex == 1) and 2 or 1
 	local function card(y, name, pieceColor)

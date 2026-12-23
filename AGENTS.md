@@ -4,15 +4,15 @@ Read this first, then `ARCHITECTURE.md` (the game-module contract — follow it
 exactly), then `README.md` (player-facing overview + monetization setup).
 
 ## What this is
-**Bigman Game Night** — a Roblox experience in Luau, built from code (no
+**Game Night** — a Roblox experience in Luau, built from code (no
 uploaded assets). A neon hub plaza with a queue portal per game; bots fill
 empty seats; coins/XP/levels, cosmetic shop, Robux passes/products, lucky
-spin, daily streak, VIP lounge. Six games, all with ORIGINAL names (see
+spin, daily streak, VIP lounge. Nine games, all with ORIGINAL names (see
 `COPYRIGHT_NOTES.md` — never use UNO/Ludo/Cluedo/Clue/Monopoly names or their
 characters/street names/card names in player-facing text).
 
 Origin: the owner's website "bigmanai" (repo at
-`C:\Users\theas\OneDrive\Documents\Default Project\ai-phone`). Deadeye
+`private, on the owner's PC`). Deadeye
 Shootout comes from its `deadeye.html` (owner's own IP). Do NOT read or copy
 anything else from that folder — it holds private runtime data.
 
@@ -34,7 +34,7 @@ mojibake). Use your editor/file tools or Python with `encoding="utf-8"`.
 `X.server.lua` = Script, `X.client.lua` = LocalScript, `X.lua` = ModuleScript,
 folders = Folder. `src/StarterPlayer/StarterPlayerScripts` → StarterPlayerScripts.
 
-## Status (21 Dec 2026)
+## Status (23 Dec 2026)
 | Part | Files | Status |
 |---|---|---|
 | Core: Config, Monetization, Net, UIKit | `src/ReplicatedStorage/Shared/*.lua` | done |
@@ -45,6 +45,9 @@ folders = Folder. `src/StarterPlayer/StarterPlayerScripts` → StarterPlayerScri
 | Giant Chess (chess) | `Games/Chess*.lua`, `Rules/ChessRules.lua`, `Rules/ChessBot.lua` | done (untested; bot speed unknown) |
 | Deadeye Shootout (deadeye) | `Games/DeadEye*.lua`, `Rules/DeadEyeData.lua` | done (untested). Mouse is locked in-match: hold Alt to click UI. Has an extra "gang raid" 30 s into each shootout — remove the `_spawnGang` call in `_runRound` to disable |
 | Mystery at Mallow Manor (manor) | `Games/Manor*.lua`, `Rules/ManorRules.lua` | done (untested in Studio) — `ManorClient.lua` written 21 Dec: walk-around HUD, auto notebook (hand/shown/whispers/ruled-outs + manual ⭐/❌ marks), suggest/show/accuse pickers. Accuse UI is gated to standing at the Grand Hall envelope (prompt also opens it via `OpenAccuse`) |
+| Trivia Showdown (trivia) | `Games/Trivia*.lua`, `Rules/TriviaQuestions.lua` | done (untested). Players can walk during questions; stepping on answer pads counts as an answer |
+| Hide & Seek Garden (hidegarden) | `Games/HideGarden*.lua`, `Rules/HideGardenRules.lua` | done (untested). Min 2 humans. Bot seeker may get stuck in the hedge maze |
+| Stack Attack (stackattack) | `Games/StackAttack*.lua`, `Rules/StackAttackRules.lua` | done (untested). Physics/topple rule needs play-testing |
 | Realty Rumble (realty) | `Games/Realty*.lua`, `Rules/RealtyBoard.lua` | done (untested). Check in Studio: tile text orientation, anchored-avatar hopping |
 
 A game whose module is missing doesn't crash the hub: MatchService toasts
@@ -58,6 +61,124 @@ panel UIListLayout wipe, auction bid escrow + 30 s cap, bench width; Chess
 destroyed guards, piece-rebuild sweep, animation backlog, draw-offer expiry;
 DeadEye shot-origin cover check, outlaw friendly-fire block, true head-part
 headshots, directionless-dodge block, takeover persona names.
+
+21 Dec store + lobby pass (untested in Studio): TextChatService added to the
+place (build_place.py, default.project.json); 🪙/✕/▼/★ glyphs replaced
+because Roblox fonts can't draw them — use `UI.Coin`, `UI.CoinText`,
+`UI.PriceButton` for coin prices. Store redesign in ClientMain (Starter Pack
+one-time product, coin-pack bonus % computed from prices, pass cards, spin
+packs); coin shop has rarity tiers (`Config.RarityOf`) and a real Deal of the
+Day (`Config.DailyDeal`, server honours the price). New passes Fireworks +
+NeonAura and products StarterPack/Coins12000/Spin12 in Monetization.lua (ids 0).
+Lobby attractions in `Services/HubFun.lua`: hub coins (150/h cap), Sky Climb
+obby, launch pads, dance floor, ball pit, fireworks show, speed strips.
+
+Owner wanted LESS neon, not none: `Shared/Style.lua` `TameNeon(workspace)` runs
+on server (Main) and client (ClientMain); large Neon parts stay Neon but their
+colour is dimmed to `Style.NeonDim` (0.6), tracked by a replicated attribute so
+it never dims twice. Thin neon lines are untouched. Player-facing name is "Game Night".
+
+Small screens: `UI.Screen` puts every GUI in a "Root" frame scaled by
+`UI.ScaleFor` (design size 1100x620, min 0.4) and uses CoreUISafeInsets.
+Children parented to the ScreenGui are moved into Root on the next frame, so
+look things up with `FindFirstChild(name, true)` and use `UI.VirtualSize(gui)`
+instead of `gui.AbsoluteSize`. Don't add per-game UIScales. The match Leave
+button sits in the Roblox top bar (TopbarSafeInsets).
+
+Look & feel (owner: "tacky/amateur" is not OK): prefer dark Metal frames with
+thin neon accent strips over solid neon parts. Spin wheels (menu + lobby) use
+`UI.PieWheel` (true pie wedges via CanvasGroup + two UIGradients); the lobby
+wheel faces spawn and is turned client-side in ClientMain. SurfaceGui text:
+TextScaled caps at 100px, so use a low PixelsPerStud on big boards
+(`surfaceText(..., pps)` in HubWorld).
+
+Plaza layout (HubWorld): spawn (0,46) sits in the mouth of a horseshoe of
+portals (radius 50 round the fountain at (0,8)) in three wings set by
+`CATEGORIES` (Action / Board Games / Party). Quick Play pad in front of spawn
+joins the busiest queue; busiest portal shows "HOT". VIP Skybox floats at
+(0,44,-84) with VIP-only elevators (server checks `HasPass`), throne, seats,
+a 200-coin chest every 4h (`profile.vipChest`), and kicks non-VIPs out.
+`ShopService.ApplyNameplate` shows title + gold crowned name for VIPs (sized
+in studs so it shrinks with zoom). Market (Shop, Daily, Spin, Coin Bank) is a
+tight arc just behind the spawn at z 70-82, all facing the spawn.
+
+Lucky Spin wheel labels (`UI.PieWheel`): do NOT go back to TextScaled. It
+measured during the menu's pop-in animation and left the text ~1/3 size.
+Each label sets TextSize itself from its box (AbsoluteSize ÷ ancestor
+UIScale), with TextScaled only as a fallback until it can measure.
+
+Mallow Manor (ManorClient): a mini map (left) + big map (M / tap it) drawn from
+`ManorRules.ROOMS` rects, with live detective dots (players via userId, bots
+via `MallowManor/Detective_<seat>`), a gold ring on whose turn it is, and the
+clue spot. The manor was deliberately calmed down: lightning every 45–90 s
+with one soft flash, no suspect glow lights or item sparkles, smaller puffs,
+and world signs sized in studs on a dark backing. Keep it that way.
+
+INVITE side button (ClientMain) opens Roblox's SocialService invite prompt.
+`ShopService.FriendBonus` pays both players 100 coins when someone joins a
+server with a Roblox friend already in it — once per friend pair ever
+(`profile.friendBonus[userId]`), so it can't be farmed.
+
+Retention + onboarding (22 Dec): all tuning is in `Shared/Progression.lua`
+(daily quests, playtime gifts, level rewards, first-match bonuses, and the
+how-to-play text/length for every game). A NEW GAME NEEDS a `HowTo` entry there.
+- `Services/ProgressService.lua` counts and pays everything server-side. Days
+  roll over at 00:00 UTC (`ensureDay`, also run before every `DataService.Push`).
+  Claimed flags use string keys because DataStores dislike sparse arrays.
+- `StarterPlayerScripts/Hub/Rewards.lua` = REWARDS menu (panel name is still
+  "daily") + quest tracker. `Hub/Flow.lua` = first-visit welcome, rules card,
+  results screen, not-enough-coins helper.
+- Rules card: on someone's first match of a game the server holds
+  `session:Start` until they send `Ready` (max 20 s solo, 10 s with others).
+- Results: `AfterMatch {next = "lobby"|"quick"|gameId}`. The match closes when
+  every human has chosen, or after 14 s. `closeMatch` runs `session:Destroy`
+  BEFORE sending players home. Clients leave results on the `BackToHub` event.
+- `MatchService.QuickPlay`: busiest queue, else a short (`quick`) game that is
+  new to the player. A lone player's countdown is capped at 5 s.
+- `levelOnly = N` cosmetics are free level rewards and can never be bought.
+- Policy: `DataService.PaidRandomRestricted` (PolicyService) hides and blocks
+  every Robux product containing spins where Roblox restricts paid random
+  items. It assumes restricted until Roblox answers. Don't remove it.
+- Analytics: onboarding funnel (5 steps) + `MatchFinished` custom event, seen in
+  Creator Dashboard > Analytics.
+- The favourite prompt shows once ever and must never be rewarded.
+- Owner gifts: `Services/Gifts.lua` (server only) lists user IDs who get passes
+  and one-time products free. `DataService.HasPass` checks it first; `Gifts.Pay`
+  pays coins/spins once per gift `id` (`giftsPaid` on the profile). Only add
+  someone when the owner asks.
+- Payouts: `Config.placeCoins` {100,70,50,40,30,25}, `vsBotMultiplier` 0.75.
+- Menus close on an outside click. ClientMain puts an invisible `Blocker`
+  button in the box, because Frames let clicks fall through to the closer.
+- Published 22 Dec. Text in the store page's WHAT'S NEW block is kept in
+  PUBLISH_CHECKLIST.md; edit it in Studio > File > Experience Settings.
+- Not play-tested yet: 2+ real players, phone layout, CLAIM ALL levels, lobby
+  coin quest, day rollover, NEW GAME / LOBBY buttons, favourite prompt.
+
+Winter event (23 Dec, ends 6 Jan 2027 00:00 UTC): ported by hand from a
+separate Claude cloud session that worked on an old copy of the game.
+- Settings: `Config.Event`. Items tagged `event = true` sell only until
+  `endsAt` (server checks too) and are hidden afterwards unless owned.
+  `eventReward = true` items are never sold. Event items are kept out of the
+  Deal of the Day and sit last in their list (bots pick from the first three).
+- `Services/WinterWorld.lua`: snow, giant tree, snowmen, event board, and 8
+  presents a day picked from `SPOTS`. Main runs it in a pcall. HubWorld names
+  `Floor`, `FountainWater`, `FountainJet` and `TreeLeaves` for the recolour.
+- Gift hunt pay: `ProgressService.CollectHuntGift`, saved in
+  `profile.winterGifts` (NOT `profile.gifts`, which is the playtime gifts).
+- `Hub/Seasonal.lua`: snowfall (hub only), tree lights, hides found presents.
+- What's-new screen: `Config.Version` / `UpdateTitle` / `UpdateNotes`, shown once
+  per version to returning players (`profile.seenUpdate`). Bump Version per update.
+- After 5 Jan nothing needs doing in code. Do refresh the store page text and
+  `UpdateNotes`.
+- Name tags are hidden in Deadeye and Hide & Seek (`HIDE_NAMEPLATES` in
+  MatchService) because they gave away hiding players.
+- Published 23 Dec with the page title "Game Night ❄️ WINTER UPDATE 🎲 9 Party Games".
+  After 5 Jan put the title back to "Game Night 🎲 9 Party Games".
+- Tested in Studio: all 19 spots clear and walkable, all 8 presents pay once,
+  title granted, trail shows on purchase, tag hidden in a Deadeye match.
+
+Store-page art (icon, 10 thumbnails, 16 item icons) is in `art/`, made by
+`tools/make_art.py`; see PUBLISH_CHECKLIST §8 for where each one is uploaded.
 
 ## Next steps (in order)
 1. Finish any IN-PROGRESS game above: each needs `ServerScriptService/Games/<Name>.lua`

@@ -9,10 +9,15 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Monetization = require(Shared:WaitForChild("Monetization"))
 local Net = require(Shared:WaitForChild("Net"))
+local Progression = require(Shared:WaitForChild("Progression"))
 
 local MatchService = {}
 local DataService
 local HubWorld
+local ProgressService
+
+local RESULTS_TIME = 14 -- results stay up this long if nobody picks a button
+local SOLO_COUNTDOWN = 5 -- nobody else in the lobby to wait for
 
 local HubEvent
 local GameEvent
@@ -53,9 +58,13 @@ end
 
 local function queueSnapshot()
 	local out = {}
+	local playing = {}
+	for _, match in pairs(playerMatch) do
+		playing[match.def.id] = (playing[match.def.id] or 0) + 1
+	end
 	for _, g in ipairs(Config.Games) do
 		local q = queues[g.id]
-		out[g.id] = { count = #q.players, max = g.maxPlayers, countdown = q.countdown or -1 }
+		out[g.id] = { count = #q.players, max = g.maxPlayers, countdown = q.countdown or -1, playing = playing[g.id] or 0 }
 	end
 	return out
 end
@@ -82,7 +91,44 @@ function MatchService.JoinQueue(player: Player, gameId: string)
 	removeFromQueues(player)
 	table.insert(queues[gameId].players, player)
 	broadcastQueues()
+	ProgressService.Queued(player)
 	return true
+end
+
+-- One-press play: the busiest queue with room, otherwise a short game —
+-- one this player hasn't tried yet if possible, and never the last one again.
+local lastGame: { [Player]: string } = {}
+function MatchService.QuickPlay(player: Player): string?
+	if playerMatch[player] then
+		return nil
+	end
+	local mine = queueOf(player)
+	if mine then
+		return mine
+	end
+	local best, bestCount = nil, 0
+	for _, g in ipairs(Config.Games) do
+		local n = #queues[g.id].players
+		if n > bestCount and n < g.maxPlayers then
+			best, bestCount = g.id, n
+		end
+	end
+	if not best then
+		local p = DataService.Get(player)
+		local fresh, short = {}, {}
+		for _, g in ipairs(Config.Games) do
+			local how = Progression.HowTo[g.id]
+			if how and how.quick and g.minHumans <= 1 and g.id ~= lastGame[player] then
+				table.insert(short, g.id)
+				if p and not p.playedBy[g.id] then
+					table.insert(fresh, g.id)
+				end
+			end
+		end
+		local pool = #fresh > 0 and fresh or short
+		best = pool[math.random(1, #pool)]
+	end
+	return MatchService.JoinQueue(player, best) and best or nil
 end
 
 function MatchService.LeaveQueue(player: Player)
@@ -146,7 +192,11 @@ local function teleportChar(player: Player, cf: CFrame)
 	end
 end
 
+-- Floating names would show where someone is hiding in these games.
+local HIDE_NAMEPLATES = { deadeye = true, hidegarden = true }
+
 local function sendHome(player: Player)
+	player:SetAttribute("HideNameplate", nil)
 	setMovement(player, true)
 	-- games may anchor/seat characters; always release them on the way home
 	local char = player.Character
@@ -172,6 +222,62 @@ local function publicSeats(match)
 		out[i] = { index = s.index, name = s.name, isBot = s.isBot, userId = s.userId or 0, color = s.color }
 	end
 	return out
+end
+
+-- Sends everyone home, frees the arena and queues anyone who chose
+-- "play again" / "next game" on the results screen. Runs once per match.
+local function closeMatch(match)
+	if match.closed then
+		return
+	end
+	match.closed = true
+	-- Destroy first: games put characters back to normal in Destroy.
+	if match.session and match.session.Destroy then
+		local ok, err = pcall(match.session.Destroy, match.session)
+		if not ok then
+			warn("[MatchService] Destroy error", match.def.id, err)
+		end
+	end
+	for _, c in ipairs(match.connections) do
+		c:Disconnect()
+	end
+	local leaving = {}
+	for _, s in ipairs(match.seats) do
+		local plr = s.player
+		if plr and playerMatch[plr] == match then
+			playerMatch[plr] = nil
+			if plr.Parent then
+				sendHome(plr)
+				HubEvent:FireClient(plr, "BackToHub", {})
+				table.insert(leaving, plr)
+			end
+		end
+	end
+	match.folder:Destroy()
+	arenaUsed[match.slot] = nil
+	matches[match.id] = nil
+	for _, plr in ipairs(leaving) do
+		local pick = match.choice[plr]
+		if pick == "quick" then
+			MatchService.QuickPlay(plr)
+		elseif pick and pick ~= "lobby" then
+			MatchService.JoinQueue(plr, pick)
+		end
+	end
+	broadcastQueues()
+end
+
+-- Close early once every human still here has picked something.
+local function closeIfAllChose(match)
+	if not match.ended or match.closed then
+		return
+	end
+	for _, s in ipairs(match.seats) do
+		if s.player and playerMatch[s.player] == match and not match.choice[s.player] then
+			return
+		end
+	end
+	closeMatch(match)
 end
 
 local function endMatch(match, ranking)
@@ -223,7 +329,9 @@ local function endMatch(match, ranking)
 			end
 			DataService.AddCoins(plr, coins)
 			local levels = DataService.AddXP(plr, xp)
+			local extra = ProgressService.MatchFinished(plr, g.id, place, #match.seats)
 			DataService.RecordResult(plr, g.id, place)
+			lastGame[plr] = g.id
 			HubEvent:FireClient(plr, "MatchEnd", {
 				gameId = g.id,
 				gameName = g.name,
@@ -233,35 +341,16 @@ local function endMatch(match, ranking)
 				xp = xp,
 				levelsGained = levels,
 				vip = vip,
+				bonuses = extra.bonuses,
+				quests = extra.quests,
+				seconds = RESULTS_TIME,
 			})
 			DataService.Push(plr)
 		end
 	end
 
-	-- Results screen time, then everyone home and clean up.
-	task.delay(7, function()
-		for _, s in ipairs(match.seats) do
-			local plr = s.player
-			if plr and playerMatch[plr] == match then
-				playerMatch[plr] = nil
-				if plr.Parent then
-					sendHome(plr)
-				end
-			end
-		end
-		if match.session and match.session.Destroy then
-			local ok, err = pcall(match.session.Destroy, match.session)
-			if not ok then
-				warn("[MatchService] Destroy error", g.id, err)
-			end
-		end
-		for _, c in ipairs(match.connections) do
-			c:Disconnect()
-		end
-		match.folder:Destroy()
-		arenaUsed[match.slot] = nil
-		matches[match.id] = nil
-	end)
+	-- Results screen time, then everyone home (sooner once all have chosen).
+	task.delay(RESULTS_TIME, closeMatch, match)
 end
 
 local function startMatch(g, humans: { Player })
@@ -310,6 +399,8 @@ local function startMatch(g, humans: { Player })
 		lastCFrame = {},
 		frozen = {},
 		humansAtStart = #humans,
+		choice = {}, -- [player] = what they picked on the results screen
+		reading = {}, -- [player] = true while the "how to play" card is up
 	}
 	matches[matchId] = match
 
@@ -335,14 +426,14 @@ local function startMatch(g, humans: { Player })
 	end
 	function ctx.teleport(seatIndex: number, cf: CFrame)
 		local s = seats[seatIndex]
-		if s and s.player then
+		if s and s.player and playerMatch[s.player] == match then
 			match.lastCFrame[s.player] = cf
 			teleportChar(s.player, cf)
 		end
 	end
 	function ctx.setMovement(seatIndex: number, canMove: boolean)
 		local s = seats[seatIndex]
-		if s and s.player then
+		if s and s.player and playerMatch[s.player] == match then
 			match.frozen[s.player] = not canMove
 			setMovement(s.player, canMove)
 		end
@@ -368,6 +459,7 @@ local function startMatch(g, humans: { Player })
 
 	for _, plr in ipairs(humans) do
 		playerMatch[plr] = match
+		plr:SetAttribute("HideNameplate", HIDE_NAMEPLATES[g.id])
 		removeFromQueues(plr)
 		-- respawned characters go back to where the game put them
 		table.insert(
@@ -440,7 +532,11 @@ local function startMatch(g, humans: { Player })
 	local seatsPublic = publicSeats(match)
 	for _, s in ipairs(seats) do
 		if s.player then
+			local new = ProgressService.MatchStarted(s.player, g.id)
+			match.reading[s.player] = new or nil
 			HubEvent:FireClient(s.player, "MatchStart", {
+				showRules = new,
+				rulesTime = #humans <= 1 and 20 or 10,
 				gameId = g.id,
 				gameName = g.name,
 				clientModule = g.clientModule,
@@ -454,8 +550,24 @@ local function startMatch(g, humans: { Player })
 	end
 	log(("match %d %s started: %d humans, %d bots"):format(matchId, g.id, #humans, botCount))
 
-	-- Give clients a moment to load their module before the game starts.
-	task.delay(1.5, function()
+	-- Give clients a moment to load their module, and first-timers a chance to
+	-- read the rules (they press GOT IT, or the time runs out).
+	task.spawn(function()
+		task.wait(1.5)
+		local t0 = os.clock()
+		local limit = #humans <= 1 and 20 or 10
+		while not match.ended and os.clock() - t0 < limit do
+			local waiting = false
+			for plr in pairs(match.reading) do
+				if plr.Parent and playerMatch[plr] == match then
+					waiting = true
+				end
+			end
+			if not waiting then
+				break
+			end
+			task.wait(0.2)
+		end
 		if match.ended then
 			return
 		end
@@ -492,6 +604,9 @@ local function onPlayerLeaving(player: Player)
 	removeFromQueues(player)
 	local match = playerMatch[player]
 	playerMatch[player] = nil
+	if match and match.ended then
+		closeIfAllChose(match)
+	end
 	if match and not match.ended then
 		for i, s in ipairs(match.seats) do
 			if s.player == player then
@@ -539,6 +654,16 @@ local function tick()
 			end
 			if not q.countdown then
 				q.countdown = g.countdown
+				-- don't make a lone player wait for people who aren't there
+				local othersIdle = false
+				for _, plr in ipairs(Players:GetPlayers()) do
+					if not playerMatch[plr] and not table.find(q.players, plr) then
+						othersIdle = true
+					end
+				end
+				if not othersIdle then
+					q.countdown = math.min(q.countdown, SOLO_COUNTDOWN)
+				end
 			else
 				q.countdown -= 1
 			end
@@ -568,8 +693,9 @@ local function tick()
 	end
 end
 
-function MatchService.Init(dataService, hubWorld)
+function MatchService.Init(dataService, hubWorld, progressService)
 	DataService = dataService
+	ProgressService = progressService
 	HubWorld = hubWorld
 	HubEvent = Net.Get("HubEvent")
 	GameEvent = Net.Get("GameEvent")
@@ -577,7 +703,10 @@ function MatchService.Init(dataService, hubWorld)
 		queues[g.id] = { players = {}, countdown = nil }
 	end
 	Net.Get("GameAction").OnServerEvent:Connect(onGameAction)
-	Players.PlayerRemoving:Connect(onPlayerLeaving)
+	Players.PlayerRemoving:Connect(function(plr)
+		onPlayerLeaving(plr)
+		lastGame[plr] = nil
+	end)
 	Players.PlayerAdded:Connect(function(plr)
 		task.wait(2)
 		if plr.Parent then
@@ -608,6 +737,32 @@ function MatchService.Init(dataService, hubWorld)
 		end
 		return { ok = MatchService.JoinQueue(player, data.gameId) }
 	end
+	function handlers.QuickPlay(player: Player)
+		local id = MatchService.QuickPlay(player)
+		return { ok = id ~= nil, gameId = id }
+	end
+	-- results screen buttons: data.next = "lobby" | "quick" | a game id
+	function handlers.AfterMatch(player: Player, data)
+		local match = playerMatch[player]
+		local pick = type(data) == "table" and data.next
+		if not match or not match.ended or type(pick) ~= "string" then
+			return { ok = false }
+		end
+		if pick ~= "lobby" and pick ~= "quick" and not Config.GetGame(pick) then
+			return { ok = false }
+		end
+		match.choice[player] = pick
+		closeIfAllChose(match)
+		return { ok = true, waiting = not match.closed }
+	end
+	-- "GOT IT" on the how-to-play card
+	function handlers.Ready(player: Player)
+		local match = playerMatch[player]
+		if match then
+			match.reading[player] = nil
+		end
+		return { ok = true }
+	end
 	function handlers.LeaveQueue(player: Player)
 		MatchService.LeaveQueue(player)
 		return { ok = true }
@@ -615,8 +770,9 @@ function MatchService.Init(dataService, hubWorld)
 	function handlers.StartNow(player: Player)
 		-- "Play with bots now" — skip the rest of the countdown.
 		local id, q = queueOf(player)
-		if id and q and q.countdown then
-			q.countdown = math.min(q.countdown, 1)
+		-- (pressed in the first second, the countdown hasn't been set yet)
+		if id and q then
+			q.countdown = math.min(q.countdown or 1, 1)
 		end
 		return { ok = id ~= nil }
 	end

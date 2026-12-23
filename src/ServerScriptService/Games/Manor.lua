@@ -86,13 +86,25 @@ function Game:_billboard(rel: Vector3, text: string, color: Color3, w: number, h
 	anchor.CanQuery = false
 	anchor.CanTouch = false
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(w, h)
+	-- scale = studs: signs shrink with distance instead of all staying the
+	-- same pixel size and piling up across the manor
+	bb.Size = UDim2.fromScale(w / 12, h / 12)
 	bb.MaxDistance = maxDist
 	bb.LightInfluence = 0
 	bb.Parent = anchor
 	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
+	l.BackgroundColor3 = Color3.fromRGB(15, 12, 28)
+	l.BackgroundTransparency = 0.35
 	l.Size = UDim2.fromScale(1, 1)
+	local lc = Instance.new("UICorner")
+	lc.CornerRadius = UDim.new(0.25, 0)
+	lc.Parent = l
+	local lp = Instance.new("UIPadding")
+	lp.PaddingLeft = UDim.new(0.04, 0)
+	lp.PaddingRight = UDim.new(0.04, 0)
+	lp.PaddingTop = UDim.new(0.08, 0)
+	lp.PaddingBottom = UDim.new(0.08, 0)
+	lp.Parent = l
 	l.Font = Enum.Font.FredokaOne
 	l.TextScaled = true
 	l.TextColor3 = color
@@ -364,7 +376,7 @@ function Game:_buildGrandHall()
 			self:_onEnvelopePrompt(player)
 		end)
 	)
-	self:_billboard(V3(0, 9, 0), "✉️ THE ENVELOPE · accuse here!", GOLD, 300, 40, 70)
+	self:_billboard(V3(0, 9, 0), "✉️ THE ENVELOPE · accuse here!", GOLD, 150, 20, 70)
 
 	-- suspect line-up pedestals + evidence table
 	for k = 1, 6 do
@@ -379,8 +391,8 @@ function Game:_buildGrandHall()
 			self:_p(V3(1, 2.4, 4), C(sx * x, 1.2, 18), DARKWOOD, Enum.Material.Wood)
 		end
 	end
-	self:_billboard(V3(0, 12, -18), "🕵️ THE SUSPECTS", Color3.fromRGB(255, 255, 255), 260, 40, 80)
-	self:_billboard(V3(0, 7.5, 18), "🧪 EVIDENCE", Color3.fromRGB(255, 255, 255), 200, 34, 80)
+	self:_billboard(V3(0, 12, -18), "🕵️ THE SUSPECTS", Color3.fromRGB(255, 255, 255), 130, 20, 80)
+	self:_billboard(V3(0, 7.5, 18), "🧪 EVIDENCE", Color3.fromRGB(255, 255, 255), 100, 18, 80)
 end
 
 function Game:_buildWindows()
@@ -389,7 +401,7 @@ function Game:_buildWindows()
 		local cf = C(x, 8, z) * CFrame.Angles(0, yaw, 0)
 		local w = self:_p(V3(8, 7, 0.3), cf, GLASS, Enum.Material.Glass)
 		w.CanCollide = false
-		local light = self:_light(w, 34, 4, Color3.fromRGB(210, 220, 255))
+		local light = self:_light(w, 26, 1.5, Color3.fromRGB(210, 220, 255))
 		light.Enabled = false
 		self:_p(V3(0.35, 7, 0.3), cf * C(0, 0, 0.25), DARKWOOD, Enum.Material.Wood).CanCollide = false
 		self:_p(V3(8, 0.35, 0.3), cf * C(0, 0, 0.25), DARKWOOD, Enum.Material.Wood).CanCollide = false
@@ -408,8 +420,7 @@ end
 function Game:_flashWindows(on: boolean)
 	for _, w in ipairs(self.windows) do
 		if w.part and w.part.Parent then
-			w.part.Material = on and Enum.Material.Neon or Enum.Material.Glass
-			w.part.Color = on and Color3.fromRGB(230, 235, 255) or GLASS
+			w.part.Color = on and Color3.fromRGB(190, 200, 230) or GLASS
 			w.light.Enabled = on
 		end
 	end
@@ -425,14 +436,14 @@ function Game:_buildPassage(i: number)
 	local base = self:_p(V3(0.3, 6, 6), C(pad.X, 0.2, pad.Z) * VERT, Color3.fromRGB(150, 60, 220), Enum.Material.Neon)
 	base.Shape = Enum.PartType.Cylinder
 	base.CanCollide = false
-	self:_light(base, 14, 1.5, Color3.fromRGB(170, 90, 255))
+	self:_light(base, 12, 0.8, Color3.fromRGB(170, 90, 255))
 	local p = Instance.new("ParticleEmitter")
 	p.Color = ColorSequence.new(Color3.fromRGB(190, 120, 255))
 	p.Size = NumberSequence.new(0.6, 0)
 	p.Lifetime = NumberRange.new(1, 1.6)
 	p.Speed = NumberRange.new(2, 4)
-	p.Rate = 12
-	p.LightEmission = 1
+	p.Rate = 4
+	p.LightEmission = 0.3
 	p.SpreadAngle = Vector2.new(20, 20)
 	p.Parent = base
 	local prompt = Instance.new("ProximityPrompt")
@@ -542,9 +553,9 @@ end
 local function nameplate(head: BasePart, title: string, sub: string, color: Color3, offset: number)
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "Nameplate"
-	bb.Size = UDim2.fromOffset(230, 54)
+	bb.Size = UDim2.fromScale(7.5, 1.8)
 	bb.StudsOffset = V3(0, offset, 0)
-	bb.MaxDistance = 70
+	bb.MaxDistance = 45
 	bb.LightInfluence = 0
 	bb.Parent = head
 	local a = Instance.new("TextLabel")
@@ -617,11 +628,6 @@ function Game:_makeSuspect(i: number)
 		modelPart(m, "Camera", V3(0.9, 0.7, 0.7), C(1.65, 3, -0.6), Color3.fromRGB(25, 25, 25))
 		modelPart(m, "Rec", V3(0.25, 0.25, 0.25), C(1.9, 3.3, -0.98), Color3.fromRGB(255, 30, 30), Enum.Material.Neon, Enum.PartType.Ball)
 	end
-	local glow = Instance.new("PointLight")
-	glow.Range = 9
-	glow.Brightness = 0.7
-	glow.Color = col
-	glow.Parent = torso
 	nameplate(head, info.emoji .. " " .. info.name, info.title, col:Lerp(Color3.new(1, 1, 1), 0.35), 3.6)
 	m.PrimaryPart = root
 	m.Parent = self.world
@@ -648,9 +654,6 @@ function Game:_makeItem(i: number)
 		modelPart(m, "Body", V3(1.5, 1.9, 0.45), C(0, 1.5, 0), info.color, Enum.Material.Wood)
 		modelPart(m, "Neck", V3(0.3, 2, 0.28), C(0, 3.4, 0), DARKWOOD, Enum.Material.Wood)
 		modelPart(m, "Headstock", V3(0.55, 0.55, 0.3), C(0, 4.6, 0), DARKWOOD, Enum.Material.Wood)
-		local sp = Instance.new("Sparkles")
-		sp.SparkleColor = Color3.fromRGB(120, 255, 160)
-		sp.Parent = root
 	elseif i == 4 then
 		modelPart(m, "Bowl", V3(1.5, 1.5, 1.5), C(0, 1.1, -0.9), info.color, Enum.Material.Metal, Enum.PartType.Ball)
 		modelPart(m, "Handle", V3(0.3, 0.16, 3), C(0, 1.4, 1.1) * CFrame.Angles(math.rad(-15), 0, 0), info.color, Enum.Material.Metal)
@@ -659,9 +662,6 @@ function Game:_makeItem(i: number)
 		local g = modelPart(m, "Globe", V3(2, 2, 2), C(0, 1.95, 0), info.color, Enum.Material.Glass, Enum.PartType.Ball)
 		g.Transparency = 0.55
 		modelPart(m, "Core", V3(0.6, 0.6, 0.6), C(0, 1.8, 0), Color3.fromRGB(170, 60, 255), Enum.Material.Neon, Enum.PartType.Ball)
-		local sp = Instance.new("Sparkles")
-		sp.SparkleColor = Color3.fromRGB(190, 120, 255)
-		sp.Parent = root
 	else
 		modelPart(m, "Handle", V3(2.6, 0.35, 0.35), C(0, 1.7, 0) * VERT, WOOD, Enum.Material.Wood, Enum.PartType.Cylinder)
 		modelPart(m, "Head", V3(1.8, 1.1, 1.1), C(0, 3.1, 0), info.color, nil, Enum.PartType.Cylinder)
@@ -1133,7 +1133,7 @@ function Game:_puff(worldPos: Vector3, color: Color3, count: number?)
 	e.Rate = 0
 	e.LightEmission = 0.5
 	e.Parent = p
-	e:Emit(count or 30)
+	e:Emit(math.ceil((count or 30) * 0.5))
 	Debris:AddItem(p, 3)
 end
 
@@ -1256,7 +1256,7 @@ function Game:_setSpotlight(rel: Vector3?, color: Color3?)
 	sl.Face = Enum.NormalId.Bottom
 	sl.Angle = 50
 	sl.Range = 26
-	sl.Brightness = 7
+	sl.Brightness = 4
 	sl.Color = color or Color3.fromRGB(255, 240, 200)
 	sl.Shadows = true
 	sl.Parent = p
@@ -1364,20 +1364,13 @@ end
 
 function Game:_lightningLoop()
 	while not self.destroyed do
-		task.wait(self.rng:NextNumber(9, 20))
+		task.wait(self.rng:NextNumber(45, 90))
 		if self.destroyed then
 			break
 		end
 		self.ctx.broadcast("Lightning", {})
 		self:_flashWindows(true)
-		task.wait(0.1)
-		self:_flashWindows(false)
-		task.wait(0.09)
-		if self.destroyed then
-			break
-		end
-		self:_flashWindows(true)
-		task.wait(0.18)
+		task.wait(0.15)
 		self:_flashWindows(false)
 	end
 end
@@ -1428,10 +1421,7 @@ function Game:_spawnClue()
 	p.CanQuery = false
 	p.CanTouch = false
 	p.Name = "ClueSpot"
-	self:_light(p, 16, 2.5, Color3.fromRGB(255, 220, 120))
-	local sp = Instance.new("Sparkles")
-	sp.SparkleColor = Color3.fromRGB(255, 230, 120)
-	sp.Parent = p
+	self:_light(p, 14, 1.4, Color3.fromRGB(255, 220, 120))
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(140, 44)
 	bb.StudsOffset = V3(0, 2.6, 0)

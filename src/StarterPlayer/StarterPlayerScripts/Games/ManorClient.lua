@@ -276,6 +276,10 @@ end
 local function refreshChips(s)
 	for i, chip in ipairs(s.chips) do
 		local active = (i == s.turn)
+		if entry.tag then
+			-- only YOU + whose turn, so clustered detectives don't pile up names
+			entry.tag.Visible = (i == s.seat) or active
+		end
 		local stroke = chip.frame:FindFirstChildOfClass("UIStroke")
 		if stroke then
 			stroke.Color = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(15, 12, 28)
@@ -288,7 +292,7 @@ local function refreshChips(s)
 			chip.room.TextColor3 = s.UI.Colors.Red
 		else
 			chip.room.Text = roomName(room)
-			chip.room.TextColor3 = s.UI.Colors.Muted
+			chip.room.TextColor3 = Color3.fromRGB(235, 230, 250)
 		end
 		local count = s.handSizes[i]
 		chip.name.Text = (i == s.seat) and (seatName(s, i) .. " (you)") or seatName(s, i)
@@ -371,11 +375,11 @@ local function refreshNotebook(s)
 		TextColor3 = UI.Colors.Gold,
 	})
 	for i = #s.feed, 1, -1 do
-		local lab = UI.Label(s.nbScroll, s.feed[i], 16, {
+		local lab = UI.Label(s.nbScroll, s.feed[i], 17, {
 			LayoutOrder = nextOrder(),
-			Size = UDim2.new(1, 0, 0, 42),
+			Size = UDim2.new(1, 0, 0, 46),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = UI.Colors.Muted,
+			TextColor3 = Color3.fromRGB(215, 210, 235),
 			Font = UI.BodyFont,
 		})
 		lab.TextWrapped = true
@@ -386,6 +390,10 @@ local function setNotebook(s, open)
 	s.nbOpen = open
 	if s.nbPanel then
 		s.nbPanel.Visible = open
+	end
+	if open and s.bigMapOpen and s.bigMapPanel then
+		s.bigMapOpen = false
+		s.bigMapPanel.Visible = false
 	end
 	if open then
 		refreshNotebook(s)
@@ -410,14 +418,14 @@ local function updateObjective(s)
 	elseif s.awaitingShow then
 		s.info.Text = "🃏 Someone is asking you — show a card!"
 	elseif s.eliminated[s.seat] then
-		s.info.Text = "🚫 You're out of the accusation race — show cards when asked and watch the notebook!"
+		s.info.Text = "🚫 You're out — but still show cards when asked!"
 	elseif s.turn == s.seat then
 		if s.phase == "move" then
 			local r = s.myRoom
 			if r >= 1 and r <= 9 then
 				s.info.Text = "🔍 You're in the " .. roomName(r) .. " — get ready to suggest…"
 			else
-				s.info.Text = "🚶 YOUR TURN! Walk into a room (not your last suggestion room) to question suspects. 🌀 passages are shortcuts!"
+				s.info.Text = "🚶 YOUR TURN! Walk into a new room to question suspects (see the map)"
 			end
 		elseif s.phase == "suggest" then
 			s.info.Text = "🔎 Pick a suspect + item for the " .. roomName(s.suggestRoom) .. "!"
@@ -720,6 +728,265 @@ local function tryAccuse(s)
 	s.ctx.send("accusing", {})
 end
 
+-- ---------------------------------------------------------------------- map
+-- A top-down plan of the manor (north up), built from the same room rects
+-- the server uses. Two copies: a small always-on map at the left, and a big
+-- one (M / tap the small map). Dots are every detective's live position.
+local SHORT_NAMES = { "Gloomhouse", "Library", "Gallery", "Observatory", "Kitchen", "Music Room", "Cellar", "Ballroom", "Trophy Den" }
+local HALL_COLOR = Color3.fromRGB(72, 58, 50)
+local MAP_INK = Color3.fromRGB(18, 14, 22)
+
+local function mapUV(x, z)
+	local f = Rules.FOOTPRINT
+	return (x - f[1]) / (f[2] - f[1]), (z - f[3]) / (f[4] - f[3])
+end
+
+local function mapRect(parent, rect, color, z)
+	local u0, v0 = mapUV(rect[1], rect[3])
+	local u1, v1 = mapUV(rect[2], rect[4])
+	local fr = Instance.new("Frame")
+	fr.Position = UDim2.fromScale(u0, v0)
+	fr.Size = UDim2.fromScale(u1 - u0, v1 - v0)
+	fr.BackgroundColor3 = color
+	fr.BorderSizePixel = 0
+	fr.ZIndex = z or 1
+	fr.Parent = parent
+	return fr
+end
+
+local function mapText(parent, text, maxSize, z)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.fromScale(1, 1)
+	l.Text = text
+	l.TextScaled = true
+	l.TextWrapped = true
+	l.Font = Enum.Font.FredokaOne
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.ZIndex = z or 2
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = maxSize
+	c.MinTextSize = 7
+	c.Parent = l
+	local st = Instance.new("UIStroke")
+	st.Thickness = 1.5
+	st.Color = MAP_INK
+	st.Parent = l
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 3)
+	pad.PaddingRight = UDim.new(0, 3)
+	pad.PaddingTop = UDim.new(0, 2)
+	pad.PaddingBottom = UDim.new(0, 2)
+	pad.Parent = l
+	l.Parent = parent
+	return l
+end
+
+local function mapIcon(parent, text, rel, px, z)
+	local u, v = mapUV(rel.X, rel.Z)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.AnchorPoint = Vector2.new(0.5, 0.5)
+	l.Position = UDim2.fromScale(u, v)
+	l.Size = UDim2.fromOffset(px, px)
+	l.Text = text
+	l.TextScaled = true
+	l.Font = Enum.Font.FredokaOne
+	l.ZIndex = z or 4
+	l.Parent = parent
+	return l
+end
+
+local function buildMap(s, parent, big)
+	local UI = s.UI
+	local m = { roomStrokes = {}, dots = {}, big = big }
+	local base = Instance.new("Frame")
+	base.Name = "ManorMap"
+	base.Size = UDim2.fromScale(1, 1)
+	base.BackgroundColor3 = HALL_COLOR
+	base.BorderSizePixel = 0
+	base.ClipsDescendants = true
+	base.Parent = parent
+	UI.Corner(base, big and 10 or 8)
+	m.base = base
+
+	local function region(r, rect, color, label)
+		local fr = mapRect(base, rect, color, 1)
+		local st = Instance.new("UIStroke")
+		st.Color = MAP_INK
+		st.Thickness = big and 2 or 1
+		st.Parent = fr
+		m.roomStrokes[r] = st
+		return mapText(fr, label, big and 20 or 12, 2)
+	end
+	local function door(d)
+		local w = Rules.DOOR_W
+		local horizontal = d.side == "N" or d.side == "S"
+		local rect = horizontal and { d.pos.X - w / 2, d.pos.X + w / 2, d.pos.Z - 2, d.pos.Z + 2 }
+			or { d.pos.X - 2, d.pos.X + 2, d.pos.Z - w / 2, d.pos.Z + w / 2 }
+		mapRect(base, rect, Color3.fromRGB(235, 205, 140), 3)
+	end
+
+	for i, r in ipairs(Rules.ROOMS) do
+		local label = big and (r.emoji .. " " .. r.name) or (r.emoji .. " " .. (SHORT_NAMES[i] or r.name))
+		region(i, r.rect, r.color:Lerp(Color3.fromRGB(28, 26, 36), 0.3), label)
+		door(Rules.DOORS[i][1])
+		local pad = Rules.PassagePad(i)
+		if pad then
+			mapIcon(base, "🌀", pad, big and 22 or 13, 4)
+		end
+	end
+	local ghLabel = region(Rules.GH_INDEX, Rules.GRAND_HALL.rect, Color3.fromRGB(150, 118, 86), big and "🏛️ Grand Hall" or "🏛️ Hall")
+	ghLabel.Size = UDim2.fromScale(1, 0.42)
+	for _, d in ipairs(Rules.DOORS[Rules.GH_INDEX]) do
+		door(d)
+	end
+	mapIcon(base, "✉️", Rules.ENVELOPE + Vector3.new(0, 0, 6), big and 24 or 15, 4)
+
+	m.clue = mapIcon(base, "🔍", Vector3.zero, big and 26 or 16, 5)
+	m.clue.Visible = false
+
+	for i = 1, s.n do
+		local sd = s.ctx.seats[i]
+		local mine = (i == s.seat)
+		local px = big and (mine and 22 or 18) or (mine and 13 or 10)
+		local dot = Instance.new("Frame")
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Size = UDim2.fromOffset(px, px)
+		dot.BackgroundColor3 = (sd and sd.color) or UI.Colors.Blue
+		dot.BorderSizePixel = 0
+		dot.ZIndex = mine and 8 or 6
+		dot.Visible = false
+		dot.Parent = base
+		UI.Corner(dot, px)
+		local st = Instance.new("UIStroke")
+		st.Color = Color3.new(1, 1, 1)
+		st.Thickness = big and 2 or 1.5
+		st.Parent = dot
+		local entry = { frame = dot, stroke = st }
+		if mine then
+			-- facing arrow: rotates around the dot's centre
+			local arrow = Instance.new("TextLabel")
+			arrow.BackgroundTransparency = 1
+			arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+			arrow.Position = UDim2.fromScale(0.5, 0.5)
+			arrow.Size = UDim2.fromOffset(px * 2.6, px * 2.6)
+			arrow.Text = "▲"
+			arrow.TextSize = big and 14 or 9
+			arrow.TextYAlignment = Enum.TextYAlignment.Top
+			arrow.TextColor3 = Color3.new(1, 1, 1)
+			arrow.Font = Enum.Font.GothamBold
+			arrow.ZIndex = 9
+			arrow.Parent = dot
+			entry.arrow = arrow
+		end
+		if big then
+			local tag = Instance.new("TextLabel")
+			tag.BackgroundTransparency = 1
+			tag.AnchorPoint = Vector2.new(0.5, 1)
+			tag.Position = UDim2.new(0.5, 0, 0, -3)
+			tag.Size = UDim2.fromOffset(120, 18)
+			tag.Text = mine and "YOU" or seatName(s, i)
+			tag.TextSize = 15
+			tag.Font = Enum.Font.FredokaOne
+			tag.TextColor3 = Color3.new(1, 1, 1)
+			tag.ZIndex = 9
+			local tst = Instance.new("UIStroke")
+			tst.Thickness = 1.5
+			tst.Color = MAP_INK
+			tst.Parent = tag
+			tag.Parent = dot
+			entry.tag = tag
+		end
+		m.dots[i] = entry
+	end
+	return m
+end
+
+-- Live world position of a seat's detective (player character or bot NPC).
+local function seatRoot(s, i)
+	local sd = s.ctx.seats[i]
+	if sd and not sd.isBot and type(sd.userId) == "number" and sd.userId > 0 then
+		local plr = Players:GetPlayerByUserId(sd.userId)
+		local hrp = plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			return hrp
+		end
+	end
+	if not (s.npcFolder and s.npcFolder.Parent) and os.clock() >= (s.npcSearchAt or 0) then
+		s.npcSearchAt = os.clock() + 2
+		s.npcFolder = workspace:FindFirstChild("MallowManor", true)
+	end
+	local npc = s.npcFolder and s.npcFolder:FindFirstChild("Detective_" .. i)
+	return npc and npc:FindFirstChild("HumanoidRootPart")
+end
+
+local function updateMap(s, m)
+	if not m or not m.base.Parent or not m.base.Parent.Visible then
+		return
+	end
+	local inv = s.ctx.origin:Inverse()
+	for i, entry in ipairs(m.dots) do
+		local root = seatRoot(s, i)
+		local rel
+		if root then
+			rel = inv * root.Position
+		else
+			local r = s.seatRooms[i]
+			if type(r) == "number" and Rules.RegionRect(r) then
+				rel = Rules.RegionCenter(r) + Vector3.new((i - (s.n + 1) / 2) * 4, 0, 0)
+			end
+		end
+		if rel then
+			local u, v = mapUV(rel.X, rel.Z)
+			entry.frame.Position = UDim2.fromScale(math.clamp(u, 0.01, 0.99), math.clamp(v, 0.01, 0.99))
+			entry.frame.Visible = true
+			entry.frame.BackgroundTransparency = s.eliminated[i] and 0.6 or 0
+		else
+			entry.frame.Visible = false
+		end
+		local active = (i == s.turn)
+		if entry.tag then
+			-- only YOU + whose turn, so clustered detectives don't pile up names
+			entry.tag.Visible = (i == s.seat) or active
+		end
+		entry.stroke.Color = active and s.UI.Colors.Gold or Color3.new(1, 1, 1)
+		entry.stroke.Thickness = (active and (m.big and 4 or 2.5)) or (m.big and 2 or 1.5)
+		if entry.arrow and root then
+			local look = s.ctx.origin:VectorToObjectSpace(root.CFrame.LookVector)
+			entry.arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
+		end
+	end
+	for r, st in pairs(m.roomStrokes) do
+		local here = (r == s.myRoom)
+		st.Color = here and Color3.new(1, 1, 1) or MAP_INK
+		st.Thickness = here and (m.big and 4 or 2.5) or (m.big and 2 or 1)
+	end
+	if s.clueRel then
+		local u, v = mapUV(s.clueRel.X, s.clueRel.Z)
+		m.clue.Position = UDim2.fromScale(u, v)
+		m.clue.Visible = true
+	else
+		m.clue.Visible = false
+	end
+end
+
+local function setBigMap(s, open)
+	s.bigMapOpen = open
+	if s.bigMapPanel then
+		s.bigMapPanel.Visible = open
+	end
+	if open and s.nbOpen then
+		s.nbOpen = false
+		if s.nbPanel then
+			s.nbPanel.Visible = false
+		end
+	end
+	if open then
+		updateMap(s, s.bigMap)
+	end
+end
+
 -- --------------------------------------------------------------------- Start
 function C.Start(ctx)
 	if S then
@@ -833,7 +1100,7 @@ function C.Start(ctx)
 		local sd = ctx.seats[i]
 		local frame = UI.Panel(bar, {
 			Size = UDim2.new(1 / math.max(s.n, 1), -6, 1, 0),
-			BackgroundColor3 = (sd and sd.color or UI.Colors.Blue):Lerp(Color3.new(0, 0, 0), 0.35),
+			BackgroundColor3 = (sd and sd.color or UI.Colors.Blue):Lerp(Color3.new(0, 0, 0), 0.5),
 			LayoutOrder = i,
 		})
 		local nameLab = Instance.new("TextLabel")
@@ -869,11 +1136,23 @@ function C.Start(ctx)
 		s.chips[i] = { frame = frame, name = nameLab, room = roomLab, count = countLab }
 	end
 
-	s.info = UI.Label(gui, "Welcome to Mallow Manor…", 24, {
+	s.info = UI.Label(gui, "Welcome to Mallow Manor…", 22, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 76),
-		Size = UDim2.new(0.92, 0, 0, 40),
+		Position = UDim2.new(0.5, 0, 0, 74),
+		Size = UDim2.new(0.92, 0, 0, 42),
+		BackgroundColor3 = UI.Colors.Dark,
+		BackgroundTransparency = 0.3,
 	})
+	UI.Corner(s.info, 10)
+	s.info.TextScaled = true
+	local infoMax = Instance.new("UITextSizeConstraint")
+	infoMax.MaxTextSize = 22
+	infoMax.MinTextSize = 12
+	infoMax.Parent = s.info
+	local infoPad = Instance.new("UIPadding")
+	infoPad.PaddingLeft = UDim.new(0, 10)
+	infoPad.PaddingRight = UDim.new(0, 10)
+	infoPad.Parent = s.info
 	local isc = Instance.new("UISizeConstraint")
 	isc.MaxSize = Vector2.new(760, 48)
 	isc.Parent = s.info
@@ -917,15 +1196,15 @@ function C.Start(ctx)
 	local logPanel = UI.Panel(gui, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 12, 1, -12),
-		Size = UDim2.fromOffset(380, 104),
+		Size = UDim2.fromOffset(420, 122),
 		BackgroundColor3 = UI.Colors.Panel:Lerp(Color3.new(0, 0, 0), 0.25),
 	})
 	for i = 1, 3 do
-		local lab = UI.Label(logPanel, "", 15, {
-			Position = UDim2.fromOffset(10, 6 + (i - 1) * 32),
-			Size = UDim2.new(1, -20, 0, 30),
+		local lab = UI.Label(logPanel, "", 17, {
+			Position = UDim2.fromOffset(10, 6 + (i - 1) * 38),
+			Size = UDim2.new(1, -20, 0, 36),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = UI.Colors.Muted,
+			TextColor3 = i == 1 and UI.Colors.Text or Color3.fromRGB(200, 195, 220),
 			Font = UI.BodyFont,
 		})
 		lab.TextWrapped = true
@@ -980,7 +1259,7 @@ function C.Start(ctx)
 		Size = UDim2.new(1, -24, 0, 32),
 		TextColor3 = UI.Colors.Gold,
 	})
-	UI.Label(nb, "Tap a card to mark it ⭐ interesting / ❌ ruled out (your notes only).", 14, {
+	UI.Label(nb, "Tap a card to mark it ⭐ interesting / ❌ ruled out (your notes only).", 16, {
 		Position = UDim2.fromOffset(12, 42),
 		Size = UDim2.new(1, -24, 0, 36),
 		TextColor3 = UI.Colors.Muted,
@@ -1020,7 +1299,7 @@ function C.Start(ctx)
 		Size = UDim2.new(1, -24, 0, 28),
 		TextColor3 = UI.Colors.Red,
 	})
-	s.pickerCloseBtn = UI.Button(picker, "✕ Close", UI.Colors.Red, function()
+	s.pickerCloseBtn = UI.Button(picker, "Close", UI.Colors.Red, function()
 		closePicker(s)
 	end, {
 		AnchorPoint = Vector2.new(1, 0),
@@ -1038,7 +1317,75 @@ function C.Start(ctx)
 	pcontent.Parent = picker
 	s.pickerContent = pcontent
 
-	-- keyboard: N = notebook, E = accuse attempt, Space = end turn (post phase)
+	-- small map (left side) — tap it, or press M, for the big map
+	local miniW = 250
+	local miniPanel = UI.Panel(gui, {
+		Position = UDim2.fromOffset(12, 150),
+		Size = UDim2.fromOffset(miniW + 16, math.floor(miniW / 1.315) + 46),
+		BackgroundColor3 = UI.Colors.Panel:Lerp(Color3.new(0, 0, 0), 0.25),
+	})
+	UI.Label(miniPanel, "🗺️ MAP  ·  M = bigger", 16, {
+		Position = UDim2.fromOffset(8, 4),
+		Size = UDim2.new(1, -16, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = UI.Colors.Gold,
+	})
+	local miniHolder = Instance.new("Frame")
+	miniHolder.BackgroundTransparency = 1
+	miniHolder.Position = UDim2.fromOffset(8, 32)
+	miniHolder.Size = UDim2.fromOffset(miniW, math.floor(miniW / 1.315))
+	miniHolder.Parent = miniPanel
+	s.miniPanel = miniPanel
+	s.miniMap = buildMap(s, miniHolder, false)
+	local miniHit = Instance.new("TextButton")
+	miniHit.BackgroundTransparency = 1
+	miniHit.Text = ""
+	miniHit.Size = UDim2.fromScale(1, 1)
+	miniHit.ZIndex = 20
+	miniHit.Parent = miniPanel
+	miniHit.Activated:Connect(function()
+		setBigMap(s, not s.bigMapOpen)
+	end)
+
+	-- big map (centre)
+	local bigW = 620
+	local bigH = math.floor(bigW / 1.315)
+	local bigPanel = UI.Panel(gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 20),
+		Size = UDim2.fromOffset(bigW + 28, bigH + 96),
+		Visible = false,
+	})
+	bigPanel.ZIndex = 26
+	s.bigMapPanel = bigPanel
+	UI.Label(bigPanel, "🗺️ MALLOW MANOR", 26, {
+		Position = UDim2.fromOffset(14, 8),
+		Size = UDim2.new(1, -140, 0, 36),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = UI.Colors.Gold,
+	})
+	UI.Button(bigPanel, "Close (M)", UI.Colors.Red, function()
+		setBigMap(s, false)
+	end, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 8),
+		Size = UDim2.fromOffset(120, 38),
+		TextSize = 18,
+	})
+	local bigHolder = Instance.new("Frame")
+	bigHolder.BackgroundTransparency = 1
+	bigHolder.Position = UDim2.fromOffset(14, 52)
+	bigHolder.Size = UDim2.fromOffset(bigW, bigH)
+	bigHolder.Parent = bigPanel
+	s.bigMap = buildMap(s, bigHolder, true)
+	UI.Label(bigPanel, "● dot colours match the player bar  ·  gold ring = whose turn  ·  🌀 secret passage  ·  ✉️ accuse here  ·  🔍 clue", 15, {
+		Position = UDim2.fromOffset(14, 56 + bigH),
+		Size = UDim2.new(1, -28, 0, 30),
+		Font = UI.BodyFont,
+		TextColor3 = Color3.fromRGB(230, 225, 245),
+	})
+
+	-- keyboard: N = notebook, M = map, E = accuse attempt, Space = end turn (post phase)
 	table.insert(
 		s.conns,
 		UserInputService.InputBegan:Connect(function(input, processed)
@@ -1060,6 +1407,8 @@ function C.Start(ctx)
 			local k = input.KeyCode
 			if k == Enum.KeyCode.N then
 				setNotebook(s, not s.nbOpen)
+			elseif k == Enum.KeyCode.M then
+				setBigMap(s, not s.bigMapOpen)
 			elseif k == Enum.KeyCode.E then
 				tryAccuse(s)
 			end
@@ -1098,6 +1447,12 @@ function C.Start(ctx)
 				s.pickerTimer.Text = "⏰ " .. math.ceil(left) .. "s"
 				if left <= 0 then
 					closePicker(s)
+				end
+			end
+			if tick % 2 == 0 then
+				updateMap(s, s.miniMap)
+				if s.bigMapOpen then
+					updateMap(s, s.bigMap)
 				end
 			end
 			if tick % 3 == 0 then
@@ -1288,6 +1643,9 @@ function C.OnEvent(msg, p)
 			updateObjective(s)
 		end
 	elseif msg == "ClueSpawn" then
+		if typeof(p.pos) == "Vector3" then
+			s.clueRel = s.ctx.origin:Inverse() * p.pos
+		end
 		UI.Toast("🔍 A CLUE sparkle appeared in the " .. roomName(p.room) .. "! Race for a Whisper!", UI.Colors.Gold, 3)
 		UI.Sound("coin", 0.4)
 		addFeed(s, "🔍 Clue sparkle in the " .. roomName(p.room) .. "!")
@@ -1307,6 +1665,7 @@ function C.OnEvent(msg, p)
 			refreshNotebook(s)
 		end
 	elseif msg == "ClueGrabbed" then
+		s.clueRel = nil
 		if p.seat == s.seat and type(p.left) == "number" then
 			s.whispersLeft = p.left
 		end
@@ -1319,8 +1678,8 @@ function C.OnEvent(msg, p)
 		end
 	elseif msg == "Lightning" then
 		if s.flash then
-			s.flash.BackgroundTransparency = 0.25
-			TweenService:Create(s.flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+			s.flash.BackgroundTransparency = 0.88
+			TweenService:Create(s.flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
 		end
 	elseif msg == "OpenAccuse" then
 		openAccuse(s)
@@ -1369,6 +1728,7 @@ function C.OnEvent(msg, p)
 		end
 	elseif msg == "Reveal" then
 		s.solution = { S = p.S, I = p.I, R = p.R }
+		s.clueRel = nil
 		s.awaitingShow = false
 		closePicker(s)
 		local solText = cardLabel(p.S or "?") .. " · " .. cardLabel(p.I or "?") .. " · " .. cardLabel(p.R or "?")

@@ -1,4 +1,4 @@
-# Bigman Game Night — architecture & game-module contract
+# Game Night — architecture & game-module contract
 
 A Roblox experience: a neon **hub plaza** with a queue portal per game. Players
 step on a portal (or press PLAY in the menu), the queue fills (bots fill empty

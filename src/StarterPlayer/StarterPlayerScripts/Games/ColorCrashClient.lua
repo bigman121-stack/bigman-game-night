@@ -151,12 +151,12 @@ local function renderHand(newIds)
 	if not gui then
 		return
 	end
-	local holder = gui:FindFirstChild("HandHolder")
+	local holder = gui:FindFirstChild("HandHolder", true)
 	if not holder then
 		return
 	end
 	local m = #hand
-	local vw = gui.AbsoluteSize.X
+	local vw = UI.VirtualSize(gui).X
 	local avail = math.max(300, math.min(vw * 0.6, 920))
 	local spacing = 0
 	if m > 1 then

@@ -1,3 +1,4 @@
-*.rbxlx.lock
 __pycache__/
 *.pyc
+*.rbxlx.lock
+backup_*/

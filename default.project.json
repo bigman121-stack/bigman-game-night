@@ -13,6 +13,11 @@
         "$path": "src/StarterPlayer/StarterPlayerScripts"
       }
     },
+    "TextChatService": {
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    },
     "Workspace": {
       "$properties": {
         "StreamingEnabled": false

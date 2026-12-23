@@ -1,4 +1,4 @@
-# Bigman Game Night (Roblox)
+# Game Night (Roblox)
 
 A Roblox party hub built on the games from bigmanai. You spawn in a neon plaza
 with a glowing queue portal for each game. Step on a portal or press **▶ PLAY**
@@ -12,7 +12,13 @@ ends, so you never wait long.
 | 🎲 | **Dash Home**: race 4 pawns home on a giant board and bonk your rivals back to base. | 2–4 |
 | ♞ | **Giant Chess**: full chess with life-size statues, clocks, and a real engine bot. | 2 |
 | 🔍 | **Mystery at Mallow Manor**: walk a spooky manor, question suspects, grab clue sparkles, and solve the case first. | up to 6 |
+| ❓ | **Trivia Showdown**: buzz in fast, quick answers score big. | up to 6 |
+| 🌿 | **Hide & Seek Garden**: disguise as a garden prop while seekers hunt you. | up to 6 |
+| 🧱 | **Stack Attack**: stack blocks as high as you can without toppling the tower. | up to 4 |
 | 🏙️ | **Realty Rumble**: buy streets, build towers, run live auctions, trade, and bankrupt your friends. | 2–4 |
+
+**Winter Game Night** runs until 5 January 2027: a snowy plaza, 8 hidden presents
+to find every day, and limited winter items in the shop. It switches itself off.
 
 ## Open it in Roblox Studio
 
