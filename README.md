@@ -16,9 +16,19 @@ ends, so you never wait long.
 | 🌿 | **Hide & Seek Garden**: disguise as a garden prop while seekers hunt you. | up to 6 |
 | 🧱 | **Stack Attack**: stack blocks as high as you can without toppling the tower. | up to 4 |
 | 🏙️ | **Realty Rumble**: buy streets, build towers, run live auctions, trade, and bankrupt your friends. | 2–4 |
+| 🦹 | **Present Heist**: raid a snowy village for presents, snatch rivals' sacks and raid sleighs — whoever banks the most presents wins. | up to 6 |
 
 **Winter Game Night** runs until 5 January 2027: a snowy plaza, 8 hidden presents
 to find every day, and limited winter items in the shop. It switches itself off.
+
+**Santa's surprise visits** (also until 5 January 2027): every 5 minutes Santa
+flies around the plaza on his sleigh and drops waves of free parachute presents.
+Each present can be opened once per player (up to 30 per visit), so everyone gets
+their own share. Most drops are small coin/XP treats — rare and normally
+Robux-only cosmetics have low, exact odds shown in the Santa menu (click the
+countdown pill at the top or the plaza Santa board). Free only, never sold for Robux.
+Playtime gifts in **REWARDS** also arrive more often: 8 milestones from 2 minutes
+of play, including Lucky Spins.
 
 ## Open it in Roblox Studio
 

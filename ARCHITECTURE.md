@@ -130,6 +130,7 @@ Services, ClientMain) — if you need a core change, say so in your report.
 | chess | Giant Chess | Chess / ChessClient |
 | manor | Mystery at Mallow Manor (deduction) | Manor / ManorClient |
 | realty | Realty Rumble (property trading) | Realty / RealtyClient |
+| presentheist | Present Heist (steal & bank presents) | PresentHeist / PresentHeistClient |
 
 ## Copyright guardrails
 

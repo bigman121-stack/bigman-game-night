@@ -7,7 +7,7 @@ exactly), then `README.md` (player-facing overview + monetization setup).
 **Game Night** — a Roblox experience in Luau, built from code (no
 uploaded assets). A neon hub plaza with a queue portal per game; bots fill
 empty seats; coins/XP/levels, cosmetic shop, Robux passes/products, lucky
-spin, daily streak, VIP lounge. Nine games, all with ORIGINAL names (see
+spin, daily streak, VIP lounge. Ten games, all with ORIGINAL names (see
 `COPYRIGHT_NOTES.md` — never use UNO/Ludo/Cluedo/Clue/Monopoly names or their
 characters/street names/card names in player-facing text).
 
@@ -49,6 +49,8 @@ folders = Folder. `src/StarterPlayer/StarterPlayerScripts` → StarterPlayerScri
 | Hide & Seek Garden (hidegarden) | `Games/HideGarden*.lua`, `Rules/HideGardenRules.lua` | done (untested). Min 2 humans. Bot seeker may get stuck in the hedge maze |
 | Stack Attack (stackattack) | `Games/StackAttack*.lua`, `Rules/StackAttackRules.lua` | done (untested). Physics/topple rule needs play-testing |
 | Realty Rumble (realty) | `Games/Realty*.lua`, `Rules/RealtyBoard.lua` | done (untested). Check in Studio: tile text orientation, anchored-avatar hopping |
+| Present Heist (presentheist) | `Games/PresentHeist*.lua`, `Rules/PresentHeistRules.lua` | done 24 Dec (untested in Studio). 1–6 seats, `botFill = true`, `countdown = 12`, `quick = true` |
+| Santa surprise visits (hub) | `Services/SantaWorld.lua`, `Hub/Santa.lua` | done 24 Dec (untested in Studio). Hub-only, free, auto-stops with Winter event |
 
 A game whose module is missing doesn't crash the hub: MatchService toasts
 "coming soon" and cancels the match.
@@ -173,12 +175,72 @@ separate Claude cloud session that worked on an old copy of the game.
 - Name tags are hidden in Deadeye and Hide & Seek (`HIDE_NAMEPLATES` in
   MatchService) because they gave away hiding players.
 - Published 23 Dec with the page title "Game Night ❄️ WINTER UPDATE 🎲 9 Party Games".
-  After 5 Jan put the title back to "Game Night 🎲 9 Party Games".
+  New 24 Dec titles are in PUBLISH_CHECKLIST.md (after 5 Jan use
+  "Game Night 🎲 10 Party Games").
 - Tested in Studio: all 19 spots clear and walkable, all 8 presents pay once,
   title granted, trail shows on purchase, tag hidden in a Deadeye match.
 
 Store-page art (icon, 10 thumbnails, 16 item icons) is in `art/`, made by
 `tools/make_art.py`; see PUBLISH_CHECKLIST §8 for where each one is uploaded.
+
+Santa + Present Heist update (24 Dec, built locally — still untested in Studio):
+- `Config.Version` bumped to `"santa-heist-2026"` (`UpdateTitle` / `UpdateNotes` updated).
+  `Config.Games` now has 10 entries; `presentheist` is appended (NOT in a CATEGORIES
+  wing), so `HubWorld.Build` places its portal at `extras[1]` (118°).
+- Present Heist (`presentheist`): "steal the most presents" mode in snowy **Pinemist
+  Village**. Original name on purpose — NEVER use Grinch/Whoville/Dr. Seuss names,
+  characters or quotes in player-facing text, store text or art (see COPYRIGHT_NOTES.md).
+  - Grab loose/gold presents (gold = 3) and walk into YOUR sleigh ring to bank them.
+    Banked = score; carried sack can be stolen (`E` / STEAL button, or raid rival
+    sleigh rings). `Q` / DASH button bursts forward. FINAL HEIST at 45 s left doubles steals.
+  - Server module `Games/PresentHeist.lua`, client `Games/PresentHeistClient.lua`,
+    tuning `Rules/PresentHeistRules.lua`. Humans are frozen in `Game.new` until the
+    `play` phase after `Start`'s 5 s intro. Bots are moved with `Humanoid:MoveTo` +
+    `PathfindingService` (`ctx.teleport` is a no-op for bots). Leavers' seats turn into
+    bot rigs `HeistBot_<seat>` in `ctx.folder/Rigs` (their `ctx.seats` isBot on clients
+    does not update, so `PresentHeistClient` falls back to the rig lookup).
+  - `presentheist` is in `HIDE_NAMEPLATES` in MatchService because it draws its own
+    sack-count overhead tags. `HowTo.presentheist` exists in `Progression.lua`.
+- Santa surprise visits (`Config.Santa`, `Services/SantaWorld.lua` server, `Hub/Santa.lua` client):
+  - Runs in the main hub only while `isActive()` (`Config.Santa.enabled` and, since
+    `onlyDuringEvent = true`, `Config.EventActive(os.time())` — so it stops automatically
+    on 6 Jan 2027 00:00 UTC unless `onlyDuringEvent` is set false).
+  - Cadence: `interval = 300` s start-to-start, `firstDelay = 25` s on a fresh server
+    (so Studio F5 tests see Santa within ~25 s), `warnBefore = 30` s warning toast.
+    Sleigh (Santa + 3 reindeer, red nose light) circles the plaza for `duration = 75` s
+    and drops `dropCount = 54` presents in 9 waves over `dropWindow = 52` s onto
+    `Config.Santa.dropSpots` (all verified clear of portals/stalls/props).
+  - Per-player gifts (same model as the winter gift hunt): each drop can be collected
+    ONCE PER PLAYER (`maxPerPlayer = 30` per visit anti-farm cap). Server walks players
+    near landed drops and rolls loot ON SERVER at pickup only. Server sends
+    `SantaCollected` to that player; client hides that present locally
+    (`Hub/Santa.lua` `setHidden`). Drop IDs are `v<visitSeq>_<n>` (never reused).
+  - Odds (`Config.Santa.loot`, weights sum to 1000): 15c 38%, 30c 26%, 60c 14%, 40 XP 10%,
+    150c 7%, 1 Spin 3%, 400c 1.4%, unowned coin-shop item 0.4% (300c if own all),
+    unowned Robux-only EXCLUSIVE cosmetic 0.2%. Exact percentages are shown in the
+    `santa` modal (opened by clicking the top-centre Santa countdown pill or the plaza
+    Santa board ProximityPrompt, which fires `HubEvent` `"OpenPanel"` `{panel="santa"}`).
+    The world board sits at `(25, 0, 23)` (right of spawn beside the fountain, mirroring
+    Winter's left board at `(-25, 0, 23)` and facing spawn) — moved from `(-22, 0, 58)`
+    on owner request because it blocked the Shop stall. Board text uses fixed pixel
+    offsets/sizes + `UITextSizeConstraint.MaxTextSize` directly on the SurfaceGui
+    (40 px/stud) and only rewrites `Text` when it changes — never put `TextScaled` rows
+    in a tiny crowded UIListLayout on SurfaceGuis.
+    All FREE (never sold for Robux -> not paid random items; Lucky Spin policy untouched).
+  - Wiring: `Main.server.lua` calls `SantaWorld.Init` inside `pcall` and routes
+    `santaHandlers` (`GetSantaStatus`) through `HubRequest`. `ClientMain.client.lua`
+    calls `Santa.Init` and routes `SantaStatus` / `SantaWarn` / `SantaArrive` /
+    `SantaCollected` `HubEvent`s to `Santa.OnEvent`. Client pill lives on `HubHUD`
+    (so it hides automatically in matches via `hud.Enabled`).
+  - Playtime gifts in `Progression.P.Gifts` expanded from 5 to 8 milestones (2, 5, 8,
+    12, 16, 22, 30, 40 min, some with spins). Server and Rewards UI iterate the array
+    dynamically with string claim keys, so old claims stay valid.
+  - Reminder for `string.format`: never put a literal `%` (like "100% FREE") in a string
+    that goes through `:format` / `string.format` without escaping `%%` (or concatenate).
+- Verification done 24 Dec: `py tools\check_lua.py src` = 0 issues on 52 files, official
+  `luau-compile.exe --binary` = 0 syntax errors on all 52 files, literal-`%` format check
+  clean, end-to-end contract/UIKit/DataService/ShopService review done. **Still NOT
+  play-tested in Roblox Studio (F5 / multi-client) — do that before publishing.**
 
 ## Next steps (in order)
 1. Finish any IN-PROGRESS game above: each needs `ServerScriptService/Games/<Name>.lua`

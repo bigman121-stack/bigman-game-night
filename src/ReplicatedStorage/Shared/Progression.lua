@@ -33,11 +33,14 @@ end
 -- ------------------------------------------------------------ playtime gifts
 -- Minutes played TODAY (lobby + matches, all servers), resets 00:00 UTC.
 P.Gifts = {
-	{ minutes = 3, coins = 50 },
-	{ minutes = 8, xp = 100 },
-	{ minutes = 15, coins = 120 },
-	{ minutes = 25, spins = 1 },
-	{ minutes = 40, coins = 300 },
+	{ minutes = 2, coins = 60 },
+	{ minutes = 5, coins = 90, xp = 40 },
+	{ minutes = 8, spins = 1 },
+	{ minutes = 12, coins = 120 },
+	{ minutes = 16, coins = 90, spins = 1 },
+	{ minutes = 22, coins = 180, xp = 60 },
+	{ minutes = 30, spins = 2 },
+	{ minutes = 40, coins = 350, xp = 150 },
 }
 
 -- ------------------------------------------------------------ level rewards
@@ -144,6 +147,11 @@ P.HowTo = {
 		minutes = 18, level = "Medium",
 		steps = { "Roll, move and buy the places you land on", "Own a full colour set to build and charge more rent", "Stay out of debt — last one with money wins" },
 		keys = "Use the buttons at the bottom of the screen",
+	},
+	presentheist = {
+		minutes = 4, level = "Easy", quick = true,
+		steps = { "Grab presents from the snowy village — gold ones are worth 3", "Carry them to YOUR sleigh ring to bank them safely", "Rob rivals' sacks or raid their sleighs — most banked wins!" },
+		keys = "E or STEAL button to rob  •  Q or DASH button to dash",
 	},
 }
 

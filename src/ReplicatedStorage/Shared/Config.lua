@@ -8,13 +8,13 @@ Config.GameName = "Game Night"
 
 -- "What's new" screen: returning players see UpdateNotes once per Version, so
 -- bump Version with every update worth telling them about.
-Config.Version = "winter-2026"
-Config.UpdateTitle = "❄️ WINTER GAME NIGHT"
+Config.Version = "santa-heist-2026"
+Config.UpdateTitle = "🎅 SANTA'S VISIT + PRESENT HEIST"
 Config.UpdateNotes = {
-	{ icon = "🎁", title = "Gift Hunt", text = "8 presents are hidden around the lobby every day. 25 coins each. Find all 8 for +200 coins and the Snow Scout title." },
-	{ icon = "❄️", title = "Limited winter items", text = "Six new items in the SHOP until 5 January. Buy them with coins and keep them forever." },
-	{ icon = "⛄", title = "Snowy lobby", text = "Giant tree, snowmen and falling snow all over the plaza." },
-	{ icon = "🎯", title = "Daily quests and free gifts", text = "Three new quests every day, free gifts for playing, and rewards as you level up." },
+	{ icon = "🎅", title = "Surprise Santa visits", text = "Santa flies over the lobby every 5 minutes dropping tons of free gifts! Everyone can grab each one — rare prizes have low odds (shown in the Santa menu)." },
+	{ icon = "🦹", title = "New mode: Present Heist", text = "Steal presents from the village, rob rivals' sacks and raid sleighs. Whoever banks the most presents wins!" },
+	{ icon = "🎁", title = "More free playtime gifts", text = "Free gifts in REWARDS now arrive much more often — 8 milestones starting after just 2 minutes of play, with Lucky Spins too." },
+	{ icon = "❄️", title = "Winter Gift Hunt", text = "8 hidden presents around the lobby every day plus 6 limited winter items in the SHOP until 5 January." },
 }
 
 -- Seasonal event. Everything tagged `event = true` below only sells (and the
@@ -32,6 +32,66 @@ Config.Event = {
 function Config.EventActive(now: number): boolean
 	return now < Config.Event.endsAt
 end
+
+-- Surprise Santa visits in the main hub. Santa swoops in on his sleigh, drops a
+-- shower of free parachute presents and leaves again. Every present can be
+-- picked up ONCE PER PLAYER (just like the gift hunt), so big servers don't
+-- starve anyone. Loot is weighted so most drops are small treats and the chance
+-- of rare/exclusive items is low. All FREE — no Robux, no paid random items.
+Config.Santa = {
+	enabled = true,
+	onlyDuringEvent = true, -- runs while the Winter Game Night event is live
+	interval = 300, -- 5 minutes between visits (measured from visit start)
+	firstDelay = 25, -- first visit of a fresh server (so Studio tests don't wait 5 min)
+	warnBefore = 30, -- "Santa is coming" heads-up before each visit
+	duration = 75, -- how long Santa stays circling and dropping presents
+	dropCount = 54, -- total presents dropped per visit
+	dropWindow = 52, -- seconds over which the presents fall
+	maxPerPlayer = 30, -- max presents one player can collect per visit (anti-farm)
+	giftLifetime = 70, -- seconds a landed gift stays (leftovers linger after he leaves)
+	lingerAfter = 40, -- at least this long for uncollected gifts to stay after he leaves
+	-- Verified clear floor positions (away from portals, stalls and props).
+	dropSpots = {
+		Vector3.new(0, 0, -22), Vector3.new(-25, 0, -12), Vector3.new(25, 0, -12),
+		Vector3.new(-30, 0, 12), Vector3.new(30, 0, 12), Vector3.new(-22, 0, 30),
+		Vector3.new(22, 0, 30), Vector3.new(-14, 0, -22), Vector3.new(14, 0, -22),
+		Vector3.new(-62, 0, -8), Vector3.new(62, 0, -8), Vector3.new(-48, 0, 62),
+		Vector3.new(48, 0, 62), Vector3.new(18, 0, 64), Vector3.new(0, 0, 60),
+		Vector3.new(-34, 0, 42), Vector3.new(-60, 0, 100), Vector3.new(60, 0, 100),
+		Vector3.new(0, 0, 112), Vector3.new(-24, 0, 104), Vector3.new(24, 0, 104),
+		Vector3.new(-88, 0, 18), Vector3.new(88, 0, 18), Vector3.new(-92, 0, 62),
+		Vector3.new(92, 0, 62), Vector3.new(-88, 0, -32), Vector3.new(88, 0, -32),
+		Vector3.new(-80, 0, -52), Vector3.new(80, 0, -52), Vector3.new(-36, 0, -62),
+		Vector3.new(36, 0, -62), Vector3.new(-105, 0, -62), Vector3.new(105, 0, -62),
+		Vector3.new(-115, 0, 95), Vector3.new(115, 0, 95), Vector3.new(-115, 0, -110),
+		Vector3.new(115, 0, -110),
+	},
+	-- Weights are integers out of 1000 (weight / 10 = exact % chance).
+	-- rarity indexes Config.Rarities (1 COMMON .. 5 EXCLUSIVE).
+	-- Chance of "something good" (rarity >= 4 or shop item drop) is deliberately low:
+	--   Epic coin bag 1.4%, unowned shop item 0.4%, EXCLUSIVE cosmetic 0.2%.
+	loot = {
+		{ kind = "coins", amount = 15, weight = 380, rarity = 1, label = "15 Coins" },
+		{ kind = "coins", amount = 30, weight = 260, rarity = 1, label = "30 Coins" },
+		{ kind = "coins", amount = 60, weight = 140, rarity = 1, label = "60 Coins" },
+		{ kind = "xp", amount = 40, weight = 100, rarity = 1, label = "40 XP" },
+		{ kind = "coins", amount = 150, weight = 70, rarity = 2, label = "150 Coins" },
+		{ kind = "spins", amount = 1, weight = 30, rarity = 2, label = "1 Lucky Spin" },
+		{ kind = "coins", amount = 400, weight = 14, rarity = 3, label = "400 Coins" },
+		{ kind = "pool", pool = "coin", weight = 4, rarity = 3, label = "Shop Cosmetic (unowned)" },
+		{ kind = "pool", pool = "exclusive", weight = 2, rarity = 5, label = "EXCLUSIVE Cosmetic!" },
+	},
+	-- The "exclusive" pool: normally Robux-only cosmetics, unowned only.
+	exclusiveItems = {
+		{ slot = "trail", id = "rainbow" },
+		{ slot = "cardBack", id = "neon" },
+		{ slot = "title", id = "legend" },
+		{ slot = "title", id = "bigshot" },
+		{ slot = "gunSkin", id = "golden" },
+		{ slot = "dice", id = "galaxy" },
+		{ slot = "token", id = "crown" },
+	},
+}
 
 -- Each entry: a queueable mode in the hub.
 --   serverModule / clientModule: module names under ServerScriptService.Games
@@ -155,6 +215,19 @@ Config.Games = {
 		maxPlayers = 4,
 		botFill = true,
 		countdown = 15,
+	},
+	{
+		id = "presentheist",
+		name = "Present Heist",
+		tagline = "Steal presents, raid sleighs. Most loot wins!",
+		color = Color3.fromRGB(20, 184, 166),
+		icon = "🦹",
+		serverModule = "PresentHeist",
+		clientModule = "PresentHeistClient",
+		minHumans = 1,
+		maxPlayers = 6,
+		botFill = true,
+		countdown = 12,
 	},
 }
 

@@ -192,8 +192,8 @@ local function teleportChar(player: Player, cf: CFrame)
 	end
 end
 
--- Floating names would show where someone is hiding in these games.
-local HIDE_NAMEPLATES = { deadeye = true, hidegarden = true }
+-- Floating default titles would overlap these games' own tags or give away hiding.
+local HIDE_NAMEPLATES = { deadeye = true, hidegarden = true, presentheist = true }
 
 local function sendHome(player: Player)
 	player:SetAttribute("HideNameplate", nil)

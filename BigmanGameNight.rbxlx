@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><External>null</External><External>nil</External><Item class="ReplicatedStorage" referent="RBX00000013"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000012"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Central game registry + economy tuning. Shared by server and client.
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><External>null</External><External>nil</External><Item class="ReplicatedStorage" referent="RBX00000014"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000013"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Central game registry + economy tuning. Shared by server and client.
 -- All game names, characters, places and card names here are ORIGINAL (no
 -- trademarked board-game names) — see COPYRIGHT_NOTES.md.
 
@@ -8,13 +8,13 @@ Config.GameName = "Game Night"
 
 -- "What's new" screen: returning players see UpdateNotes once per Version, so
 -- bump Version with every update worth telling them about.
-Config.Version = "winter-2026"
-Config.UpdateTitle = "❄️ WINTER GAME NIGHT"
+Config.Version = "santa-heist-2026"
+Config.UpdateTitle = "🎅 SANTA'S VISIT + PRESENT HEIST"
 Config.UpdateNotes = {
-	{ icon = "🎁", title = "Gift Hunt", text = "8 presents are hidden around the lobby every day. 25 coins each. Find all 8 for +200 coins and the Snow Scout title." },
-	{ icon = "❄️", title = "Limited winter items", text = "Six new items in the SHOP until 5 January. Buy them with coins and keep them forever." },
-	{ icon = "⛄", title = "Snowy lobby", text = "Giant tree, snowmen and falling snow all over the plaza." },
-	{ icon = "🎯", title = "Daily quests and free gifts", text = "Three new quests every day, free gifts for playing, and rewards as you level up." },
+	{ icon = "🎅", title = "Surprise Santa visits", text = "Santa flies over the lobby every 5 minutes dropping tons of free gifts! Everyone can grab each one — rare prizes have low odds (shown in the Santa menu)." },
+	{ icon = "🦹", title = "New mode: Present Heist", text = "Steal presents from the village, rob rivals' sacks and raid sleighs. Whoever banks the most presents wins!" },
+	{ icon = "🎁", title = "More free playtime gifts", text = "Free gifts in REWARDS now arrive much more often — 8 milestones starting after just 2 minutes of play, with Lucky Spins too." },
+	{ icon = "❄️", title = "Winter Gift Hunt", text = "8 hidden presents around the lobby every day plus 6 limited winter items in the SHOP until 5 January." },
 }
 
 -- Seasonal event. Everything tagged `event = true` below only sells (and the
@@ -32,6 +32,66 @@ Config.Event = {
 function Config.EventActive(now: number): boolean
 	return now < Config.Event.endsAt
 end
+
+-- Surprise Santa visits in the main hub. Santa swoops in on his sleigh, drops a
+-- shower of free parachute presents and leaves again. Every present can be
+-- picked up ONCE PER PLAYER (just like the gift hunt), so big servers don't
+-- starve anyone. Loot is weighted so most drops are small treats and the chance
+-- of rare/exclusive items is low. All FREE — no Robux, no paid random items.
+Config.Santa = {
+	enabled = true,
+	onlyDuringEvent = true, -- runs while the Winter Game Night event is live
+	interval = 300, -- 5 minutes between visits (measured from visit start)
+	firstDelay = 25, -- first visit of a fresh server (so Studio tests don't wait 5 min)
+	warnBefore = 30, -- "Santa is coming" heads-up before each visit
+	duration = 75, -- how long Santa stays circling and dropping presents
+	dropCount = 54, -- total presents dropped per visit
+	dropWindow = 52, -- seconds over which the presents fall
+	maxPerPlayer = 30, -- max presents one player can collect per visit (anti-farm)
+	giftLifetime = 70, -- seconds a landed gift stays (leftovers linger after he leaves)
+	lingerAfter = 40, -- at least this long for uncollected gifts to stay after he leaves
+	-- Verified clear floor positions (away from portals, stalls and props).
+	dropSpots = {
+		Vector3.new(0, 0, -22), Vector3.new(-25, 0, -12), Vector3.new(25, 0, -12),
+		Vector3.new(-30, 0, 12), Vector3.new(30, 0, 12), Vector3.new(-22, 0, 30),
+		Vector3.new(22, 0, 30), Vector3.new(-14, 0, -22), Vector3.new(14, 0, -22),
+		Vector3.new(-62, 0, -8), Vector3.new(62, 0, -8), Vector3.new(-48, 0, 62),
+		Vector3.new(48, 0, 62), Vector3.new(18, 0, 64), Vector3.new(0, 0, 60),
+		Vector3.new(-34, 0, 42), Vector3.new(-60, 0, 100), Vector3.new(60, 0, 100),
+		Vector3.new(0, 0, 112), Vector3.new(-24, 0, 104), Vector3.new(24, 0, 104),
+		Vector3.new(-88, 0, 18), Vector3.new(88, 0, 18), Vector3.new(-92, 0, 62),
+		Vector3.new(92, 0, 62), Vector3.new(-88, 0, -32), Vector3.new(88, 0, -32),
+		Vector3.new(-80, 0, -52), Vector3.new(80, 0, -52), Vector3.new(-36, 0, -62),
+		Vector3.new(36, 0, -62), Vector3.new(-105, 0, -62), Vector3.new(105, 0, -62),
+		Vector3.new(-115, 0, 95), Vector3.new(115, 0, 95), Vector3.new(-115, 0, -110),
+		Vector3.new(115, 0, -110),
+	},
+	-- Weights are integers out of 1000 (weight / 10 = exact % chance).
+	-- rarity indexes Config.Rarities (1 COMMON .. 5 EXCLUSIVE).
+	-- Chance of "something good" (rarity >= 4 or shop item drop) is deliberately low:
+	--   Epic coin bag 1.4%, unowned shop item 0.4%, EXCLUSIVE cosmetic 0.2%.
+	loot = {
+		{ kind = "coins", amount = 15, weight = 380, rarity = 1, label = "15 Coins" },
+		{ kind = "coins", amount = 30, weight = 260, rarity = 1, label = "30 Coins" },
+		{ kind = "coins", amount = 60, weight = 140, rarity = 1, label = "60 Coins" },
+		{ kind = "xp", amount = 40, weight = 100, rarity = 1, label = "40 XP" },
+		{ kind = "coins", amount = 150, weight = 70, rarity = 2, label = "150 Coins" },
+		{ kind = "spins", amount = 1, weight = 30, rarity = 2, label = "1 Lucky Spin" },
+		{ kind = "coins", amount = 400, weight = 14, rarity = 3, label = "400 Coins" },
+		{ kind = "pool", pool = "coin", weight = 4, rarity = 3, label = "Shop Cosmetic (unowned)" },
+		{ kind = "pool", pool = "exclusive", weight = 2, rarity = 5, label = "EXCLUSIVE Cosmetic!" },
+	},
+	-- The "exclusive" pool: normally Robux-only cosmetics, unowned only.
+	exclusiveItems = {
+		{ slot = "trail", id = "rainbow" },
+		{ slot = "cardBack", id = "neon" },
+		{ slot = "title", id = "legend" },
+		{ slot = "title", id = "bigshot" },
+		{ slot = "gunSkin", id = "golden" },
+		{ slot = "dice", id = "galaxy" },
+		{ slot = "token", id = "crown" },
+	},
+}
 
 -- Each entry: a queueable mode in the hub.
 --   serverModule / clientModule: module names under ServerScriptService.Games
@@ -155,6 +215,19 @@ Config.Games = {
 		maxPlayers = 4,
 		botFill = true,
 		countdown = 15,
+	},
+	{
+		id = "presentheist",
+		name = "Present Heist",
+		tagline = "Steal presents, raid sleighs. Most loot wins!",
+		color = Color3.fromRGB(20, 184, 166),
+		icon = "🦹",
+		serverModule = "PresentHeist",
+		clientModule = "PresentHeistClient",
+		minHumans = 1,
+		maxPlayers = 6,
+		botFill = true,
+		countdown = 12,
 	},
 }
 
@@ -605,11 +678,14 @@ end
 -- ------------------------------------------------------------ playtime gifts
 -- Minutes played TODAY (lobby + matches, all servers), resets 00:00 UTC.
 P.Gifts = {
-	{ minutes = 3, coins = 50 },
-	{ minutes = 8, xp = 100 },
-	{ minutes = 15, coins = 120 },
-	{ minutes = 25, spins = 1 },
-	{ minutes = 40, coins = 300 },
+	{ minutes = 2, coins = 60 },
+	{ minutes = 5, coins = 90, xp = 40 },
+	{ minutes = 8, spins = 1 },
+	{ minutes = 12, coins = 120 },
+	{ minutes = 16, coins = 90, spins = 1 },
+	{ minutes = 22, coins = 180, xp = 60 },
+	{ minutes = 30, spins = 2 },
+	{ minutes = 40, coins = 350, xp = 150 },
 }
 
 -- ------------------------------------------------------------ level rewards
@@ -717,6 +793,11 @@ P.HowTo = {
 		steps = { "Roll, move and buy the places you land on", "Own a full colour set to build and charge more rent", "Stay out of debt — last one with money wins" },
 		keys = "Use the buttons at the bottom of the screen",
 	},
+	presentheist = {
+		minutes = 4, level = "Easy", quick = true,
+		steps = { "Grab presents from the snowy village — gold ones are worth 3", "Carry them to YOUR sleigh ring to bank them safely", "Rob rivals' sacks or raid their sleighs — most banked wins!" },
+		keys = "E or STEAL button to rob  •  Q or DASH button to dash",
+	},
 }
 
 function P.LengthText(gameId: string): string
@@ -725,7 +806,7 @@ function P.LengthText(gameId: string): string
 end
 
 return P
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000000F"><Properties><string name="Name">Rules</string></Properties><Item class="ModuleScript" referent="RBX00000005"><Properties><string name="Name">ChessBot</string><ProtectedString name="Source"><![CDATA[-- ChessBot: iterative-deepening negamax / alpha-beta engine with quiescence search,
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX00000010"><Properties><string name="Name">Rules</string></Properties><Item class="ModuleScript" referent="RBX00000005"><Properties><string name="Name">ChessBot</string><ProtectedString name="Source"><![CDATA[-- ChessBot: iterative-deepening negamax / alpha-beta engine with quiescence search,
 -- MVV-LVA move ordering and piece-square tables. Written from scratch.
 -- Server-side use only (it yields with task.wait inside long searches).
 
@@ -3186,7 +3267,48 @@ function Brain:ChooseShow(rng: Random, to: number, matches: { string }): string
 end
 
 return Rules
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">RealtyBoard</string><ProtectedString name="Source"><![CDATA[-- Realty Rumble: board data + pure rules helpers (no Instances).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">PresentHeistRules</string><ProtectedString name="Source"><![CDATA[-- Present Heist — shared tuning constants & tiny helpers (pure Lua, no Instances).
+-- "Whoever steals the most presents wins": grab presents around Pinemist Village,
+-- carry them to your sleigh to bank them, and rob rivals' sacks or sleigh stashes.
+-- Original characters, place names and text only (see COPYRIGHT_NOTES.md).
+
+local R = {}
+
+R.INTRO_TIME = 5
+R.PLAY_TIME = 150 -- 2.5 minutes of heisting
+R.END_SHOW_TIME = 3.5 -- winner celebration before MatchService takes over
+R.MATCH_CAP = 260 -- hard safety cap on total match length (seconds)
+
+R.BASE_WALK_SPEED = 18
+R.CARRY_CAP = 14 -- max presents in your sack (can be stolen until banked)
+R.PICKUP_RADIUS = 5.5 -- walk over a present to grab it
+R.BANK_RADIUS = 11 -- stand in your sleigh ring to deposit your sack
+R.BANK_COOLDOWN = 0.8
+
+R.STEAL_RANGE = 12 -- pickpocket range (studs)
+R.STEAL_AMOUNT = 2 -- presents snatched from a rival's sack per steal
+R.FINAL_STEAL_AMOUNT = 4 -- doubled during FINAL HEIST
+R.STEAL_COOLDOWN = 1.6 -- thief cooldown between steals
+R.STEAL_SHIELD = 2.2 -- protection a victim gets right after being robbed
+
+R.STASH_RAID_AMOUNT = 5 -- max banked presents taken when raiding a rival's sleigh
+R.STASH_RAID_COOLDOWN = 8 -- per-thief cooldown between sleigh raids
+R.STASH_RAID_SHIELD = 3.5 -- per-sleigh immunity right after being raided
+R.WANTED_TIME = 6 -- a sleigh raider is highlighted as WANTED for this long
+
+R.DASH_COOLDOWN = 5
+
+R.MAX_LOOSE = 42 -- target loose presents on the map
+R.AIRDROP_AT = 95 -- seconds remaining when the big air drop arrives
+R.FINAL_AT = 45 -- seconds remaining when FINAL HEIST begins
+
+function R.FormatTime(seconds: number): string
+	local s = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+return R
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">RealtyBoard</string><ProtectedString name="Source"><![CDATA[-- Realty Rumble: board data + pure rules helpers (no Instances).
 -- Every name, place and card text here is ORIGINAL (the city of Bigman Bay).
 -- Shared by the server game module and the client UI.
 
@@ -3459,7 +3581,7 @@ Board.TownCards = {
 }
 
 return Board
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">StackAttackRules</string><ProtectedString name="Source"><![CDATA[-- Stack Attack — shared tuning + pure helpers (no Instances).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">StackAttackRules</string><ProtectedString name="Source"><![CDATA[-- Stack Attack — shared tuning + pure helpers (no Instances).
 -- Used by the server module (StackAttack) and the client (StackAttackClient)
 -- so both agree on geometry (seat directions, crane slide axis, ranges).
 
@@ -3598,7 +3720,7 @@ function R.BotTarget(rng: Random, towerCount: number, topProj: number): number
 end
 
 return R
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">TriviaQuestions</string><ProtectedString name="Source"><![CDATA[-- Trivia Showdown question bank. Every question is original, general-knowledge only.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">TriviaQuestions</string><ProtectedString name="Source"><![CDATA[-- Trivia Showdown question bank. Every question is original, general-knowledge only.
 -- Shape of each entry: { q = string, choices = {4 strings}, answer = 1..4, category = id }
 -- The server shuffles the choice order per match (M.Pick), so the answer index
 -- stored here is only the "authoring" order.
@@ -3819,7 +3941,7 @@ function M.Pick(rng, count)
 end
 
 return M
-]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Style</string><ProtectedString name="Source"><![CDATA[-- Visual style rules shared by server and client.
+]]></ProtectedString></Properties></Item></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Style</string><ProtectedString name="Source"><![CDATA[-- Visual style rules shared by server and client.
 --
 -- Neon on big surfaces (portal pads, the spin wheel, balls, game tiles) glowed
 -- so hard it washed out the screen. This watches the workspace and keeps
@@ -3895,7 +4017,7 @@ function Style.TameNeon(root: Instance)
 end
 
 return Style
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">UIKit</string><ProtectedString name="Source"><![CDATA[-- Client-side UI helpers: one consistent, bouncy, cartoony look for every game.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">UIKit</string><ProtectedString name="Source"><![CDATA[-- Client-side UI helpers: one consistent, bouncy, cartoony look for every game.
 -- Everything is built from code (no asset uploads needed).
 --
 --   local UI = require(ReplicatedStorage.Shared.UIKit)
@@ -4638,7 +4760,7 @@ function UI.Comma(n: number): string
 end
 
 return UI
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000028"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX0000001D"><Properties><string name="Name">Games</string></Properties><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">Chess</string><ProtectedString name="Source"><![CDATA[-- Giant Chess (server). Seat 1 = White, seat 2 = Black. Server-authoritative.
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000002B"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX0000001F"><Properties><string name="Name">Games</string></Properties><Item class="ModuleScript" referent="RBX00000015"><Properties><string name="Name">Chess</string><ProtectedString name="Source"><![CDATA[-- Giant Chess (server). Seat 1 = White, seat 2 = Black. Server-authoritative.
 -- Board geometry (arena-local, origin = board centre on the ground):
 --   tile (file f, rank r) centre = ((4.5 - f) * 12, 2, (r - 4.5) * 12)
 --   White sits at -Z, Black at +Z; file "a" is at +X.
@@ -5772,7 +5894,7 @@ function Game:Destroy()
 end
 
 return Game
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000015"><Properties><string name="Name">ColorCrash</string><ProtectedString name="Source"><![CDATA[-- Color Crash (server). Original colour/number shedding card game.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">ColorCrash</string><ProtectedString name="Source"><![CDATA[-- Color Crash (server). Original colour/number shedding card game.
 -- Server is authoritative: hands are only ever sent to their owner, everyone
 -- else just gets card counts.
 
@@ -7235,7 +7357,7 @@ function Game:Destroy()
 end
 
 return Game
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">DeadEye</string><ProtectedString name="Source"><![CDATA[-- Deadeye Shootout (server). Free-for-all western duel, best of 3 rounds.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">DeadEye</string><ProtectedString name="Source"><![CDATA[-- Deadeye Shootout (server). Free-for-all western duel, best of 3 rounds.
 -- Round = FACEOFF (frozen on marks, "STEADY...", random delay, "DRAW!")
 --       -> SHOOTOUT (move, cover, crouch, dodge, Deadeye) until one cowboy stands
 --          or the 90 s timer ends (then most HP wins).
@@ -9370,7 +9492,7 @@ function Game:Destroy()
 end
 
 return Game
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">HideGarden</string><ProtectedString name="Source"><![CDATA[-- Hide & Seek Garden — server module (authoritative).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">HideGarden</string><ProtectedString name="Source"><![CDATA[-- Hide & Seek Garden — server module (authoritative).
 --
 -- One seeker hunts hiders disguised as garden props in a walled garden
 -- (lawns, hedge maze, fountain, greenhouse, sheds). Flow:
@@ -11473,7 +11595,7 @@ function Game:Destroy()
 end
 
 return Game
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">Ludo</string><ProtectedString name="Source"><![CDATA[-- Dash Home (game id "ludo") — server module.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">Ludo</string><ProtectedString name="Source"><![CDATA[-- Dash Home (game id "ludo") — server module.
 -- Original race-to-home board game: roll a 6 to leave base, race 51 squares round
 -- the ring, climb your home lane, bonk rivals back to base. All names/art original.
 
@@ -12658,7 +12780,7 @@ function Game:Destroy()
 end
 
 return Game
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">Manor</string><ProtectedString name="Source"><![CDATA[-- Mystery at Mallow Manor — server module (game id "manor").
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001A"><Properties><string name="Name">Manor</string><ProtectedString name="Source"><![CDATA[-- Mystery at Mallow Manor — server module (game id "manor").
 -- A walk-around deduction game: detectives (real avatars / bot NPCs) roam a
 -- spooky-funny 3D manor, step into rooms on their turn to make suggestions,
 -- summon suspect statues, privately disprove, grab Clue Hunt whispers, and
@@ -14628,7 +14750,1746 @@ function Game:_finishMatch(winner: number?, reason: string)
 end
 
 return Game
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001A"><Properties><string name="Name">Realty</string><ProtectedString name="Source"><![CDATA[-- Realty Rumble — server game module.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001B"><Properties><string name="Name">PresentHeist</string><ProtectedString name="Source"><![CDATA[-- Present Heist — server module (authoritative).
+-- Original winter village heist: whoever steals (banks) the most presents wins.
+-- All names, places and characters are original (Pinemist Village) — see
+-- COPYRIGHT_NOTES.md. Follows ARCHITECTURE.md game-module contract.
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local PathfindingService = game:GetService("PathfindingService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local R = require(Shared:WaitForChild("Rules"):WaitForChild("PresentHeistRules"))
+
+local Game = {}
+Game.__index = Game
+
+local C3 = Color3.fromRGB
+local UP_CYL = CFrame.Angles(0, 0, math.pi / 2)
+local SNOW = C3(232, 242, 255)
+local GOLD = C3(255, 205, 55)
+local RED = C3(215, 40, 55)
+
+local SND_COIN = "rbxasset://sounds/electronicpingshort.wav"
+local SND_PICK = "rbxasset://sounds/button.wav"
+local SND_SWOOSH = "rbxasset://sounds/swoosh.wav"
+local SND_WIN = "rbxasset://sounds/victory.wav"
+local SND_BAD = "rbxasset://sounds/uuhhh.mp3"
+local SND_HIT = "rbxasset://sounds/hit.wav"
+local SND_CLICK = "rbxasset://sounds/clickfast.wav"
+
+local GIFT_PALETTE = {
+	C3(220, 48, 64), C3(38, 170, 95), C3(45, 115, 235), C3(240, 175, 40),
+	C3(165, 85, 235), C3(235, 90, 170),
+}
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function flatDist(a: Vector3, b: Vector3): number
+	return (flat(a) - flat(b)).Magnitude
+end
+
+function Game.new(ctx)
+	local self = setmetatable({}, Game)
+	self.ctx = ctx
+	self.rng = ctx.rng or Random.new()
+	self.destroyed = false
+	self.finished = false
+	self.conns = {}
+	self.phase = "ready" -- ready -> intro -> play -> over
+	self.finalHeist = false
+	self.aired = false
+	self.minuteWarned = false
+	self.groundY = ctx.origin.Position.Y
+	self.originPos = ctx.origin.Position
+	self.presents = {} -- array of present records
+	self.presentById = {}
+	self.nextPresentId = 0
+	self.scoresDirty = true
+	self.lastSync = 0
+	self.leaderSeat = 0
+	self.leaderBanked = 0
+
+	local function folder(name: string): Folder
+		local f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = ctx.folder
+		return f
+	end
+	self.arena = folder("Village")
+	self.presentFolder = folder("Presents")
+	self.rigFolder = folder("Rigs")
+	self.fxFolder = folder("FX")
+	self.stashFolder = folder("Stashes")
+
+	self:_buildArena()
+	self:_setupStashes()
+	self:_setupAgents()
+	self:_seedInitialPresents()
+
+	return self
+end
+
+-- Position / instance helpers -----------------------------------------------
+
+function Game:_w(x: number, y: number, z: number): Vector3
+	return (self.ctx.origin * CFrame.new(x, y, z)).Position
+end
+
+function Game:_cf(x: number, y: number, z: number, ry: number?): CFrame
+	return self.ctx.origin * CFrame.new(x, y, z) * CFrame.Angles(0, ry or 0, 0)
+end
+
+function Game:_part(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, extra): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	if extra and extra.Shape then
+		p.Shape = extra.Shape
+	end
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if extra then
+		for k, v in pairs(extra) do
+			if k ~= "Shape" then
+				(p :: any)[k] = v
+			end
+		end
+	end
+	if not p.Parent then
+		p.Parent = self.arena
+	end
+	return p
+end
+
+-- Upright cylinder with bottom centre at cfBottom.
+function Game:_cyl(d: number, h: number, cfBottom: CFrame, color: Color3, material: Enum.Material?, solid: boolean?): Part
+	return self:_part(Vector3.new(h, d, d), cfBottom * CFrame.new(0, h / 2, 0) * UP_CYL, color, material, { Shape = Enum.PartType.Cylinder, CanCollide = solid == true })
+end
+
+function Game:_light(parent: BasePart, color: Color3, range: number, brightness: number)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness
+	l.Parent = parent
+end
+
+function Game:_charOf(a): Model?
+	if a.isBot then
+		return a.botModel
+	elseif a.player then
+		return a.player.Character
+	end
+	return nil
+end
+
+function Game:_root(a): BasePart?
+	local m = self:_charOf(a)
+	local r = m and m:FindFirstChild("HumanoidRootPart")
+	if r and r:IsA("BasePart") then
+		return r
+	end
+	return nil
+end
+
+function Game:_humanoid(a): Humanoid?
+	local m = self:_charOf(a)
+	return m and m:FindFirstChildOfClass("Humanoid") or nil
+end
+
+function Game:_pos(a): Vector3?
+	local r = self:_root(a)
+	if r then
+		local p = r.Position
+		a.lastPos = p
+		if p.Y - self.groundY < 12 and math.abs(p.X - self.originPos.X) < 110 and math.abs(p.Z - self.originPos.Z) < 110 then
+			a.lastSafePos = Vector3.new(p.X, self.groundY + 3.5, p.Z)
+		end
+		return p
+	end
+	return a.lastPos
+end
+
+-- Static model helper (all parts anchored, moved together with PivotTo).
+function Game:_modelPart(m: Model, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if shape then
+		p.Shape = shape
+	end
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Parent = m
+	return p
+end
+
+function Game:_makeGift(parent: Instance, size: number, boxColor: Color3, ribbonColor: Color3, parentModel: Model?): (Model, Part)
+	local m = Instance.new("Model")
+	m.Name = "Gift"
+	local function add(sx: number, sy: number, sz: number, ox: number, oy: number, oz: number, col: Color3): Part
+		return self:_modelPart(m, Vector3.new(sx, sy, sz) * size, CFrame.new(ox * size, oy * size, oz * size), col)
+	end
+	local box = add(2.8, 2.4, 2.8, 0, 0, 0, boxColor)
+	add(3.05, 0.5, 3.05, 0, 1.3, 0, boxColor:Lerp(Color3.new(1, 1, 1), 0.16))
+	add(2.9, 2.46, 0.48, 0, 0, 0, ribbonColor)
+	add(0.48, 2.46, 2.9, 0, 0, 0, ribbonColor)
+	add(3.12, 0.54, 0.48, 0, 1.3, 0, ribbonColor)
+	add(0.48, 0.54, 3.12, 0, 1.3, 0, ribbonColor)
+	for _, side in ipairs({ -1, 1 }) do
+		local bow = add(1.1, 0.55, 0.42, side * 0.5, 1.85, 0, ribbonColor)
+		bow.CFrame = CFrame.new(side * 0.5 * size, 1.85 * size, 0) * CFrame.Angles(0, 0, math.rad(side * 24))
+	end
+	m.PrimaryPart = box
+	m.Parent = parentModel or parent
+	return m, box
+end
+
+-- Arena: snowy Pinemist Village ----------------------------------------------
+
+function Game:_tree(localX: number, localZ: number, scale: number)
+	local base = self:_cf(localX, 0, localZ)
+	self:_cyl(3.2 * scale, 6 * scale, base, C3(105, 70, 42), Enum.Material.Wood, true)
+	local tiers = 5
+	for i = 1, tiers do
+		local d = (24 - (i - 1) * 4.4) * scale
+		local y = (5 + (i - 1) * 4.6) * scale
+		self:_cyl(d, 4.5 * scale, base * CFrame.new(0, y, 0), C3(28, 115 + i * 8, 68), Enum.Material.Grass, false)
+		self:_cyl(d * 0.96, 0.5 * scale, base * CFrame.new(0, y + 4.5 * scale, 0), SNOW, Enum.Material.Snow, false)
+	end
+	local topY = (5 + tiers * 4.6) * scale
+	local star = self:_part(Vector3.new(1.2, 5, 1.2) * scale, base * CFrame.new(0, topY + 2, 0), GOLD, Enum.Material.Neon, { CanCollide = false })
+	local cross = self:_part(Vector3.new(4.2, 1.2, 1.2) * scale, base * CFrame.new(0, topY + 2, 0), GOLD, Enum.Material.Neon, { CanCollide = false })
+	local _ = star
+	local _ = cross
+	self:_light(star, GOLD, 40, 2)
+end
+
+function Game:_cottage(angDeg: number)
+	local ang = math.rad(angDeg)
+	local localX, localZ = math.sin(ang) * 52, -math.cos(ang) * 52
+	local ground = self:_w(localX, 0, localZ)
+	local base = CFrame.lookAt(ground, Vector3.new(self.originPos.X, ground.Y, self.originPos.Z)) -- -Z points inward to village centre
+	local wallCol = C3(128, 84, 54)
+	local trim = C3(88, 56, 36)
+
+	local function place(sx, sy, sz, ox, oy, oz, col, mat, solid)
+		return self:_part(Vector3.new(sx, sy, sz), base * CFrame.new(ox, oy, oz), col, mat, { CanCollide = solid == true })
+	end
+	-- One solid core block per cottage = clean pathfinding around it, zero snagging.
+	place(14, 8.5, 12, 0, 4.25, 0, wallCol, Enum.Material.WoodPlanks, true)
+	place(14.6, 0.9, 12.6, 0, 0.45, 0, trim, Enum.Material.Stone, false)
+	-- Roof slopes (above head height and non-collide so agents never catch eaves).
+	for _, side in ipairs({ -1, 1 }) do
+		local roof = self:_part(Vector3.new(9.6, 1.0, 14.4), base * CFrame.new(side * 3.9, 10.4, 0) * CFrame.Angles(0, 0, math.rad(-side * 32)), SNOW, Enum.Material.Snow, { CanCollide = false })
+		local under = self:_part(Vector3.new(9.4, 0.6, 14.2), base * CFrame.new(side * 3.9, 9.8, 0) * CFrame.Angles(0, 0, math.rad(-side * 32)), C3(150, 35, 45), Enum.Material.SmoothPlastic, { CanCollide = false })
+		local _ = roof
+		local _ = under
+	end
+	place(1.0, 0.9, 14.4, 0, 12.6, 0, RED, Enum.Material.SmoothPlastic, false)
+	place(2.2, 4.5, 2.2, 4.2, 12.4, 2.5, C3(120, 65, 55), Enum.Material.Brick, false)
+	-- Door + wreath on inward face (-Z side of base)
+	place(3.4, 5.6, 0.3, 0, 2.8, -6.1, trim, Enum.Material.WoodPlanks, false)
+	place(0.5, 0.5, 0.3, 1.1, 2.8, -6.3, GOLD, Enum.Material.Metal, false)
+	-- Hollow wreath ring look: green outer disc + door-brown inner disc.
+	-- Cylinder height runs along X, so rotate 90 deg about Y to face -Z (the door).
+	local wg = place(0.25, 2.1, 2.1, 0, 4.6, -6.32, C3(35, 145, 70), Enum.Material.Grass, false)
+	wg.Shape = Enum.PartType.Cylinder
+	wg.CFrame = base * CFrame.new(0, 4.6, -6.32) * CFrame.Angles(0, math.rad(90), 0)
+	local wi = place(0.2, 1.2, 1.2, 0, 4.6, -6.42, trim, Enum.Material.SmoothPlastic, false)
+	wi.Shape = Enum.PartType.Cylinder
+	wi.CFrame = base * CFrame.new(0, 4.6, -6.42) * CFrame.Angles(0, math.rad(90), 0)
+	place(0.4, 0.55, 0.7, 0, 3.6, -6.5, RED, Enum.Material.SmoothPlastic, false)
+	-- Windows (warm glow)
+	for _, ox in ipairs({ -4.6, 4.6 }) do
+		place(2.8, 2.8, 0.25, ox, 4.8, -6.12, C3(255, 220, 140), Enum.Material.SmoothPlastic, false)
+		place(3.3, 0.35, 0.45, ox, 3.3, -6.2, trim, Enum.Material.WoodPlanks, false)
+		place(3.3, 0.35, 0.45, ox, 6.3, -6.2, trim, Enum.Material.WoodPlanks, false)
+		self:_light(place(0.4, 0.4, 0.4, ox, 4.8, -6.8, C3(255, 210, 120), Enum.Material.SmoothPlastic, false), C3(255, 200, 110), 20, 1.5)
+	end
+	-- Present spawn points around porch & sides (clear of 14x12 core).
+	local offs = {
+		Vector3.new(-5.5, 0, -9.5), Vector3.new(5.5, 0, -9.5), Vector3.new(0, 0, -10.5),
+		Vector3.new(-10, 0, -4), Vector3.new(10, 0, -4), Vector3.new(-10, 0, 4),
+		Vector3.new(10, 0, 4), Vector3.new(-5, 0, 9), Vector3.new(5, 0, 9),
+	}
+	for _, o in ipairs(offs) do
+		local wp = (base * CFrame.new(o)).Position
+		table.insert(self.spawnPoints, Vector3.new(wp.X, self.groundY, wp.Z))
+	end
+end
+
+function Game:_snowman(localX: number, localZ: number)
+	local base = self:_cf(localX, 0, localZ)
+	local function b(d, ox, oy, oz, col, mat)
+		return self:_part(Vector3.new(d, d, d), base * CFrame.new(ox, oy, oz), col, mat, { Shape = Enum.PartType.Ball, CanCollide = false })
+	end
+	b(5, 0, 2.4, 0, SNOW, Enum.Material.Snow)
+	b(3.8, 0, 5.8, 0, SNOW, Enum.Material.Snow)
+	b(2.8, 0, 8.6, 0, SNOW, Enum.Material.Snow)
+	b(0.4, -0.5, 8.9, -1.3, Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+	b(0.4, 0.5, 8.9, -1.3, Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+	local nose = self:_part(Vector3.new(0.35, 0.35, 1.4), base * CFrame.new(0, 8.4, -1.8), C3(255, 140, 40), nil, { CanCollide = false })
+	local _ = nose
+	self:_cyl(3.2, 0.4, base * CFrame.new(0, 9.8, 0), Color3.fromRGB(30, 30, 36), nil, false)
+	self:_cyl(2.0, 1.8, base * CFrame.new(0, 10.2, 0), Color3.fromRGB(30, 30, 36), nil, false)
+end
+
+function Game:_lamp(localX: number, localZ: number)
+	local base = self:_cf(localX, 0, localZ)
+	self:_cyl(0.7, 12, base, C3(42, 45, 55), Enum.Material.Metal, false)
+	local bulb = self:_part(Vector3.new(1.8, 1.8, 1.8), base * CFrame.new(0, 12.4, 0), C3(255, 235, 175), Enum.Material.Neon, { Shape = Enum.PartType.Ball, CanCollide = false })
+	self:_light(bulb, C3(255, 215, 140), 32, 1.8)
+end
+
+function Game:_buildArena()
+	self.spawnPoints = {}
+	-- Snow floor (top surface at groundY).
+	self:_cyl(234, 2, self:_cf(0, -2, 0), C3(216, 232, 250), Enum.Material.Snow, true)
+	-- Decorative icy ring road + spokes (non-collide visual guides).
+	self:_cyl(78, 0.06, self:_cf(0, 0, 0), C3(186, 210, 238), Enum.Material.Ice, false)
+	self:_cyl(66, 0.08, self:_cf(0, 0, 0), C3(216, 232, 250), Enum.Material.Snow, false)
+
+	-- Invisible boundary walls at +-110 (players and bots never fall off).
+	for _, w in ipairs({
+		{ Vector3.new(224, 60, 2), Vector3.new(0, 30, -110) },
+		{ Vector3.new(224, 60, 2), Vector3.new(0, 30, 110) },
+		{ Vector3.new(2, 60, 224), Vector3.new(-110, 30, 0) },
+		{ Vector3.new(2, 60, 224), Vector3.new(110, 30, 0) },
+	}) do
+		self:_part(w[1], self:_cf(w[2].X, w[2].Y, w[2].Z), SNOW, Enum.Material.SmoothPlastic, { Transparency = 1, CanCollide = true, CanQuery = false })
+	end
+	-- Festive candy fence posts + thin string lights around the edge.
+	local n = 32
+	for i = 0, n - 1 do
+		local a = (i / n) * math.pi * 2
+		local x, z = math.cos(a) * 108, math.sin(a) * 108
+		local col = (i % 2 == 0) and RED or Color3.new(1, 1, 1)
+		self:_cyl(1.2, 7, self:_cf(x, 0, z), col, Enum.Material.SmoothPlastic, false)
+		self:_part(Vector3.new(1.5, 1.5, 1.5), self:_cf(x, 7.5, z), GOLD, Enum.Material.Neon, { Shape = Enum.PartType.Ball, CanCollide = false })
+		local a2 = ((i + 1) / n) * math.pi * 2
+		local nx, nz = math.cos(a2) * 108, math.sin(a2) * 108
+		local p1 = Vector3.new(x, 7.2, z)
+		local p2 = Vector3.new(nx, 7.2, nz)
+		local mid = (p1 + p2) / 2
+		local len = (p2 - p1).Magnitude
+		local bar = self:_part(Vector3.new(0.22, 0.22, len), CFrame.lookAt(self:_w(mid.X, mid.Y, mid.Z), self:_w(p2.X, p2.Y, p2.Z)), C3(255, 215, 90), Enum.Material.Neon, { CanCollide = false })
+		local _ = bar
+	end
+
+	-- Big central town tree + present ring around it.
+	self:_tree(0, 0, 1.15)
+	for i = 1, 20 do
+		local a = (i / 20) * math.pi * 2
+		local r = (i % 2 == 0) and 8 or 13
+		table.insert(self.spawnPoints, self:_w(math.cos(a) * r, 0, math.sin(a) * r))
+	end
+
+	-- 8 cottages on radius 52, offset 22.5 deg so radial lanes from sleighs are open.
+	for k = 0, 7 do
+		self:_cottage(22.5 + k * 45)
+	end
+
+	-- Extra spawn points on inner ring (r 32) and outer ring (r 68, between cottages).
+	for i = 1, 12 do
+		local a = (i / 12) * math.pi * 2
+		table.insert(self.spawnPoints, self:_w(math.cos(a) * 32, 0, math.sin(a) * 32))
+		local a2 = a + math.rad(15)
+		table.insert(self.spawnPoints, self:_w(math.cos(a2) * 68, 0, math.sin(a2) * 68))
+	end
+
+	-- Scenery (non-collide so bots and players never snag on decor).
+	self:_snowman(80, 0)
+	self:_snowman(-80, 0)
+	self:_snowman(0, 80)
+	self:_snowman(0, -80)
+	for i = 0, 11 do
+		local a = (i / 12) * math.pi * 2 + math.rad(15)
+		self:_lamp(math.cos(a) * 38, math.sin(a) * 38)
+	end
+	for i = 0, 5 do
+		local a = (i / 6) * math.pi * 2 + math.rad(30)
+		local lx, lz = math.cos(a) * 84, math.sin(a) * 84
+		self:_cyl(4.5 * 0.8, 4.5, self:_cf(lx, 0, lz), C3(95, 62, 38), Enum.Material.Wood, false)
+		self:_cyl(14, 4, self:_cf(lx, 4, lz), C3(32, 125, 70), Enum.Material.Grass, false)
+		self:_cyl(10, 3.5, self:_cf(lx, 8, lz), C3(36, 135, 76), Enum.Material.Grass, false)
+		self:_cyl(6, 3.5, self:_cf(lx, 11.5, lz), C3(42, 145, 82), Enum.Material.Grass, false)
+		self:_cyl(14.2, 0.4, self:_cf(lx, 8, lz), SNOW, Enum.Material.Snow, false)
+	end
+
+	-- Gentle falling snow over the arena.
+	local cloud = self:_part(Vector3.new(215, 1, 215), self:_cf(0, 74, 0), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+	local pe = Instance.new("ParticleEmitter")
+	pe.EmissionDirection = Enum.NormalId.Bottom
+	pe.Rate = 170
+	pe.Lifetime = NumberRange.new(6, 8)
+	pe.Speed = NumberRange.new(7, 10)
+	pe.SpreadAngle = Vector2.new(10, 10)
+	pe.Size = NumberSequence.new(0.45)
+	pe.Color = ColorSequence.new(SNOW)
+	pe.Transparency = NumberSequence.new(0.15, 0.6)
+	pe.LightEmission = 0.4
+	pe.Parent = cloud
+end
+
+-- Sleighs (one per seat) -----------------------------------------------------
+
+function Game:_setupStashes()
+	self.stashes = {}
+	local n = #self.ctx.seats
+	local origin = Vector3.new(self.originPos.X, self.groundY, self.originPos.Z)
+	for i = 1, n do
+		local seat = self.ctx.seats[i]
+		local ang = (i - 1) * (2 * math.pi / n)
+		local dir = Vector3.new(math.sin(ang), 0, -math.cos(ang))
+		local ringPos = origin + dir * 84
+		local spawnPos = origin + dir * 76
+		local spawnCF = CFrame.lookAt(spawnPos + Vector3.new(0, 3.5, 0), origin + Vector3.new(0, 3.5, 0))
+
+		-- Floor drop-off ring (SmoothPlastic so TameNeon doesn't wash it).
+		self:_cyl(23, 0.14, CFrame.new(ringPos - Vector3.new(0, 0.02, 0)), seat.color:Lerp(Color3.new(1, 1, 1), 0.25), Enum.Material.SmoothPlastic, false)
+		self:_cyl(17.5, 0.2, CFrame.new(ringPos - Vector3.new(0, 0.01, 0)), C3(35, 40, 62), Enum.Material.SmoothPlastic, false)
+		self:_cyl(16.5, 0.24, CFrame.new(ringPos), seat.color, Enum.Material.SmoothPlastic, false)
+
+		-- Sleigh body sits just outside the ring so players walk into the ring freely.
+		local sleighPos = origin + dir * 95
+		local facing = CFrame.lookAt(sleighPos, origin)
+		local sm = Instance.new("Model")
+		sm.Name = "StashSleigh_" .. i
+		sm.Parent = self.stashFolder
+		local function sp(sx, sy, sz, ox, oy, oz, col, mat)
+			return self:_modelPart(sm, Vector3.new(sx, sy, sz), facing * CFrame.new(ox, oy, oz), col, mat)
+		end
+		sp(8, 3.4, 13, 0, 2.2, 0, seat.color)
+		sp(8.5, 0.5, 13.5, 0, 4.0, 0, GOLD, Enum.Material.Metal)
+		sp(8, 5.5, 1.0, 0, 5.2, 6, seat.color)
+		sp(8.5, 0.5, 1.2, 0, 8.1, 6, GOLD, Enum.Material.Metal)
+		for _, side in ipairs({ -1, 1 }) do
+			sp(0.6, 0.6, 15, side * 4.0, 0.4, 0, C3(160, 110, 60), Enum.Material.Metal)
+			sp(0.6, 2.2, 0.6, side * 4.0, 1.2, -3, C3(160, 110, 60), Enum.Material.Metal)
+		end
+		-- Stack of banked loot visuals inside sleigh (appears as banked score grows).
+		local lootBoxes = {}
+		for g = 1, 6 do
+			local gx = ((g - 1) % 2 == 0) and -1.8 or 1.8
+			local gz = math.floor((g - 1) / 2) * 3.2 - 3
+			local gm = self:_makeGift(self.stashFolder, 0.9, GIFT_PALETTE[((g + i) % #GIFT_PALETTE) + 1], SNOW)
+			gm:PivotTo(facing * CFrame.new(gx, 3.4, gz))
+			gm.Name = "LootBox_" .. g
+			gm.Parent = sm
+			for _, d in ipairs(gm:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Transparency = 1
+				end
+			end
+			table.insert(lootBoxes, { model = gm, shown = false })
+		end
+
+			-- Soft colored light beam high above each sleigh = super easy to spot home.
+		-- (Cylinder height = X; UP_CYL stands it upright.)
+		self:_cyl(1.4, 44, facing * CFrame.new(0, 2, 4), seat.color, Enum.Material.Neon, false).Transparency = 0.78
+
+		-- Sign above sleigh with live banked score.
+		local signAnchor = self:_part(Vector3.one, facing * CFrame.new(0, 12, 2), Color3.new(1, 1, 1), nil, { Transparency = 1 })
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.fromOffset(250, 66)
+		bb.StudsOffset = Vector3.new(0, 2, 0)
+		bb.MaxDistance = 230
+		bb.LightInfluence = 0
+		bb.Parent = signAnchor
+		local l1 = Instance.new("TextLabel")
+		l1.BackgroundTransparency = 1
+		l1.Size = UDim2.new(1, 0, 0.52, 0)
+		l1.Text = seat.name .. "'s SLEIGH"
+		l1.Font = Enum.Font.FredokaOne
+		l1.TextScaled = true
+		l1.TextColor3 = seat.color:Lerp(Color3.new(1, 1, 1), 0.45)
+		l1.TextStrokeTransparency = 0.2
+		l1.Parent = bb
+		local l2 = Instance.new("TextLabel")
+		l2.BackgroundTransparency = 1
+		l2.Position = UDim2.new(0, 0, 0.5, 0)
+		l2.Size = UDim2.new(1, 0, 0.5, 0)
+		l2.Text = "🏠 0 banked"
+		l2.Font = Enum.Font.FredokaOne
+		l2.TextScaled = true
+		l2.TextColor3 = GOLD
+		l2.TextStrokeTransparency = 0.2
+		l2.Parent = bb
+
+		self.stashes[i] = { pos = ringPos, spawnCF = spawnCF, signLabel = l2, lastBankedText = "🏠 0 banked", lootBoxes = lootBoxes, lastShownLoot = 0 }
+	end
+end
+
+-- Sack visual (welded to torso, massless, non-collide) & nameplate tag -------
+
+function Game:_weldLocal(parentModel: Model, torso: BasePart, size: Vector3, offsetCF: CFrame, color: Color3, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if shape then
+		p.Shape = shape
+	end
+	p.Size = size
+	p.CFrame = torso.CFrame * offsetCF
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = torso
+	w.Part1 = p
+	w.Parent = p
+	p.Parent = parentModel
+	return p
+end
+
+function Game:_clearSackVisual(a)
+	if a.sackModel and a.sackModel.Parent then
+		a.sackModel:Destroy()
+	end
+	a.sackModel = nil
+	a.miniBoxes = {}
+	if a.tagGui and a.tagGui.Parent then
+		a.tagGui:Destroy()
+	end
+	a.tagGui = nil
+	a.tagLabel = nil
+end
+
+function Game:_attachSackVisual(a)
+	self:_clearSackVisual(a)
+	local char = self:_charOf(a)
+	if not char then
+		return
+	end
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	local head = char:FindFirstChild("Head")
+	if not (torso and torso:IsA("BasePart")) then
+		return
+	end
+
+	local m = Instance.new("Model")
+	m.Name = "HeistSack"
+	-- Sack bag on back (+Z is behind a character) + seat-coloured trim.
+	self:_weldLocal(m, torso, Vector3.new(3.1, 3.0, 2.5), CFrame.new(0, 0.3, 1.65), C3(145, 32, 42), Enum.PartType.Ball)
+	-- Cylinder height is along X, so Size.X = band thickness (0.5) for a flat collar.
+	self:_weldLocal(m, torso, Vector3.new(0.5, 2.2, 2.2), CFrame.new(0, 1.7, 1.65) * UP_CYL, a.color, Enum.PartType.Cylinder)
+	-- Pyramid of 5 mini gift boxes that appear as sack fills.
+	local offsets = {
+		Vector3.new(-0.62, 2.4, 1.65), Vector3.new(0.62, 2.4, 1.65),
+		Vector3.new(-0.58, 3.5, 1.65), Vector3.new(0.58, 3.5, 1.65),
+		Vector3.new(0, 4.6, 1.65),
+	}
+	local thresholds = { 1, 4, 7, 10, 13 }
+	for i = 1, 5 do
+		local off = offsets[i]
+		local col = GIFT_PALETTE[(i + a.seat) % #GIFT_PALETTE + 1]
+		local b = self:_weldLocal(m, torso, Vector3.new(1.15, 1.15, 1.15), CFrame.new(off), col)
+		local r = self:_weldLocal(m, torso, Vector3.new(1.2, 1.2, 0.3), CFrame.new(off), SNOW)
+		table.insert(a.miniBoxes, { main = b, ribbon = r, at = thresholds[i] })
+	end
+	m.Parent = char
+	a.sackModel = m
+	a.sackLastCount = -1
+
+	-- Overhead tag showing name + sack load (banked score shown on sleigh signs & HUD).
+	if head and head:IsA("BasePart") then
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "HeistTag"
+		bb.Size = UDim2.fromOffset(220, 40)
+		bb.StudsOffset = Vector3.new(0, 2.7, 0)
+		bb.MaxDistance = 125
+		bb.LightInfluence = 0
+		bb.Parent = head
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.fromScale(1, 1)
+		l.Font = Enum.Font.FredokaOne
+		l.TextSize = 18
+		l.TextColor3 = a.color:Lerp(Color3.new(1, 1, 1), 0.6)
+		l.TextStrokeTransparency = 0.2
+		l.Parent = bb
+		a.tagGui = bb
+		a.tagLabel = l
+	end
+	self:_updateSackVisual(a, true)
+end
+
+function Game:_updateSackVisual(a, force: boolean?)
+	if a.sackLastCount == a.carried and not force then
+		return
+	end
+	a.sackLastCount = a.carried
+	for _, mb in ipairs(a.miniBoxes or {}) do
+		local on = a.carried >= mb.at
+		mb.main.Transparency = on and 0 or 1
+		mb.ribbon.Transparency = on and 0 or 1
+	end
+end
+
+function Game:_refreshTag(a, leaderSeat: number?)
+	if not a.tagLabel then
+		return
+	end
+	local crown = (leaderSeat and a.seat == leaderSeat) and "👑 " or ""
+	local shortName = tostring(a.name or "Player")
+	local okLen, charCount = pcall(utf8.len, shortName)
+	if okLen and type(charCount) == "number" and charCount > 13 then
+		local okOff, bytePos = pcall(utf8.offset, shortName, 14)
+		if okOff and bytePos then
+			shortName = shortName:sub(1, bytePos - 1)
+		end
+	end
+	local txt = crown .. shortName .. "  🎒" .. a.carried
+	if txt ~= a.tagLastText then
+		a.tagLastText = txt
+		a.tagLabel.Text = txt
+	end
+end
+
+-- Bots & agents --------------------------------------------------------------
+
+function Game:_fallbackRig(color: Color3): Model
+	local m = Instance.new("Model")
+	local function bp(name: string, size: Vector3, offset: Vector3, col: Color3): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = col
+		p.CanCollide = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CFrame = CFrame.new(offset)
+		p.Parent = m
+		return p
+	end
+	local hrp = bp("HumanoidRootPart", Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), color)
+	hrp.Transparency = 1
+	hrp.CanCollide = true
+	local parts = {
+		bp("UpperTorso", Vector3.new(2, 2, 1), Vector3.new(0, 3.2, 0), color),
+		bp("Head", Vector3.new(1.2, 1.2, 1.2), Vector3.new(0, 4.8, 0), C3(255, 205, 170)),
+		bp("LeftLowerLeg", Vector3.new(0.9, 2, 0.9), Vector3.new(-0.5, 1, 0), C3(60, 60, 70)),
+		bp("RightLowerLeg", Vector3.new(0.9, 2, 0.9), Vector3.new(0.5, 1, 0), C3(60, 60, 70)),
+	}
+	for _, p in ipairs(parts) do
+		local wc = Instance.new("WeldConstraint")
+		wc.Part0 = hrp
+		wc.Part1 = p
+		wc.Parent = p
+		p.Massless = true
+	end
+	local hum = Instance.new("Humanoid")
+	hum.RigType = Enum.HumanoidRigType.R15
+	hum.HipHeight = 2
+	hum.Parent = m
+	m.PrimaryPart = hrp
+	return m
+end
+
+function Game:_spawnBotRig(a, cf: CFrame)
+	if a.botModel and a.botModel.Parent then
+		a.botModel:Destroy()
+	end
+	a.botModel = nil
+	local model: Model? = nil
+	local ok, res = pcall(function()
+		local desc = Instance.new("HumanoidDescription")
+		local skins = { C3(255, 205, 170), C3(234, 184, 146), C3(190, 140, 100), C3(120, 80, 55) }
+		local skin = skins[self.rng:NextInteger(1, #skins)]
+		desc.HeadColor = skin
+		desc.LeftArmColor = skin
+		desc.RightArmColor = skin
+		desc.TorsoColor = a.color
+		desc.LeftLegColor = C3(40, 48, 68)
+		desc.RightLegColor = C3(40, 48, 68)
+		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	end)
+	if ok and typeof(res) == "Instance" and res:IsA("Model") then
+		model = res
+	else
+		model = self:_fallbackRig(a.color)
+	end
+	if self.destroyed then
+		(model :: Model):Destroy()
+		return
+	end
+	local m = model :: Model
+	m.Name = "HeistBot_" .. a.seat
+	m:SetAttribute("SeatIndex", a.seat)
+	local hum = m:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		hum.BreakJointsOnDeath = false
+		hum.WalkSpeed = a.botSpeed or 16.5
+		hum.UseJumpPower = true
+		hum.JumpPower = 50
+	end
+	m:PivotTo(cf)
+	m.Parent = self.rigFolder
+	a.botModel = m
+	a.botPath = nil
+	pcall(function()
+		a.botPath = PathfindingService:CreatePath({ AgentRadius = 3, AgentHeight = 6, AgentCanJump = false })
+	end)
+
+	-- Bandit beanie + eye mask (original thief look, seat-coloured).
+	local head = m:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local hatM = Instance.new("Model")
+		hatM.Name = "ThiefHat"
+		self:_weldLocal(hatM, head, Vector3.new(1.55, 0.9, 1.55), CFrame.new(0, 0.65, 0), a.color)
+		self:_weldLocal(hatM, head, Vector3.new(0.55, 0.55, 0.55), CFrame.new(0, 1.25, 0), SNOW, Enum.PartType.Ball)
+		self:_weldLocal(hatM, head, Vector3.new(1.5, 0.45, 0.25), CFrame.new(0, 0.08, -0.74), Color3.fromRGB(28, 26, 34))
+		hatM.Parent = m
+	end
+	self:_attachSackVisual(a)
+end
+
+function Game:_setupAgents()
+	self.agents = {}
+	local ctx = self.ctx
+	for i, s in ipairs(ctx.seats) do
+		local st = self.stashes[i]
+		local a = {
+			seat = i,
+			name = s.name,
+			color = s.color,
+			isBot = s.isBot or not s.player,
+			player = s.player,
+			banked = 0,
+			carried = 0,
+			stolen = 0,
+			collected = 0,
+			nextStealAt = 0,
+			nextRaidAt = 0,
+			nextBankAt = 0,
+			shieldUntil = 0,
+			raidShieldUntil = 0,
+			dashReadyAt = 0,
+			wantedUntil = 0,
+			botSpeed = 16 + self.rng:NextNumber(0, 1.8),
+			lastPos = st.pos,
+			lastSafePos = st.pos + Vector3.new(0, 3.5, 0),
+			bot = {
+				wps = {},
+				wi = 1,
+				planAt = 0,
+				planning = false,
+				planToken = 0,
+				plannedGoal = nil,
+				target = nil,
+				thinkAt = 0,
+				stuckRef = st.pos,
+				stuckT = 0,
+				nudgeUntil = 0,
+				nudgePos = nil,
+				depositAt = self.rng:NextInteger(7, 12),
+				aggression = self.rng:NextNumber(0.35, 0.75),
+				lastRaidBot = -999,
+			},
+		}
+		self.agents[i] = a
+
+		if a.player and not a.isBot then
+			ctx.teleport(i, st.spawnCF)
+			ctx.setMovement(i, false)
+			self:_attachSackVisual(a)
+			local plr = a.player
+			table.insert(self.conns, plr.CharacterAdded:Connect(function()
+				task.wait(0.6)
+				if self.destroyed or self.finished or a.player ~= plr then
+					return
+				end
+				local cf = a.lastSafePos or (st.pos + Vector3.new(0, 3.5, 0))
+				self.ctx.teleport(a.seat, CFrame.new(cf))
+				if self.phase == "play" then
+					self.ctx.setMovement(a.seat, true)
+					local hum = self:_humanoid(a)
+					if hum then
+						hum.WalkSpeed = R.BASE_WALK_SPEED
+						hum.UseJumpPower = true
+						hum.JumpPower = 50
+					end
+				else
+					self.ctx.setMovement(a.seat, false)
+				end
+				self:_attachSackVisual(a)
+			end))
+		else
+			self:_spawnBotRig(a, CFrame.new(st.pos + Vector3.new(0, 3.5, 0)))
+		end
+	end
+end
+
+-- FX helpers -----------------------------------------------------------------
+
+function Game:_sound(pos: Vector3, id: string, volume: number?, maxDist: number?)
+	local p = self:_part(Vector3.one, CFrame.new(pos), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, CanQuery = false, Parent = self.fxFolder })
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = volume or 0.5
+	s.RollOffMaxDistance = maxDist or 140
+	s.Parent = p
+	s:Play()
+	Debris:AddItem(p, 5)
+end
+
+function Game:_floatText(pos: Vector3, text: string, color: Color3, seconds: number?)
+	local dur = seconds or 1.4
+	local anchor = self:_part(Vector3.one, CFrame.new(pos), color, nil, { Transparency = 1, CanCollide = false, CanQuery = false, Parent = self.fxFolder })
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(230, 46)
+	bb.AlwaysOnTop = true
+	bb.LightInfluence = 0
+	bb.MaxDistance = 180
+	bb.StudsOffset = Vector3.new(0, 2, 0)
+	bb.Parent = anchor
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.fromScale(1, 1)
+	l.Text = text
+	l.TextScaled = true
+	l.Font = Enum.Font.FredokaOne
+	l.TextColor3 = color
+	l.TextStrokeTransparency = 0.2
+	l.Parent = bb
+	TweenService:Create(bb, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 9, 0) }):Play()
+	task.delay(dur * 0.55, function()
+		if l.Parent then
+			TweenService:Create(l, TweenInfo.new(dur * 0.45), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
+	Debris:AddItem(anchor, dur + 0.2)
+end
+
+function Game:_burst(pos: Vector3, color: Color3, count: number)
+	local p = self:_part(Vector3.one, CFrame.new(pos), color, nil, { Transparency = 1, CanCollide = false, CanQuery = false, Parent = self.fxFolder })
+	local pe = Instance.new("ParticleEmitter")
+	pe.Enabled = false
+	pe.Speed = NumberRange.new(8, 16)
+	pe.Lifetime = NumberRange.new(0.45, 0.9)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Size = NumberSequence.new(0.75, 0)
+	pe.LightEmission = 0.6
+	pe.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	pe.Parent = p
+	pe:Emit(count or 24)
+	Debris:AddItem(p, 2)
+end
+
+-- Push via LinearVelocity (replicates to client-controlled characters cleanly).
+function Game:_impulse(a, vel: Vector3, dur: number)
+	local root = self:_root(a)
+	if not root then
+		return
+	end
+	local att = root:FindFirstChild("RootAttachment") or root:FindFirstChildOfClass("Attachment")
+	if not att then
+		att = Instance.new("Attachment")
+		att.Parent = root
+	end
+	local lv = Instance.new("LinearVelocity")
+	lv.Attachment0 = att :: Attachment
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.MaxForce = 5e5
+	lv.VectorVelocity = vel
+	lv.Parent = root
+	task.delay(dur, function()
+		if lv.Parent then
+			lv:Destroy()
+		end
+	end)
+end
+
+-- Presents -------------------------------------------------------------------
+
+function Game:_spawnPresent(isGold: boolean, groundPos: Vector3?, fromSky: boolean?)
+	if self.destroyed or self.finished then
+		return
+	end
+	local gp: Vector3
+	if groundPos then
+		gp = Vector3.new(groundPos.X, self.groundY, groundPos.Z)
+	else
+		local p = self.spawnPoints[self.rng:NextInteger(1, #self.spawnPoints)]
+		gp = Vector3.new(p.X + self.rng:NextNumber(-2, 2), self.groundY, p.Z + self.rng:NextNumber(-2, 2))
+	end
+	self.nextPresentId += 1
+	local id = self.nextPresentId
+	local col = isGold and GOLD or GIFT_PALETTE[self.rng:NextInteger(1, #GIFT_PALETTE)]
+	local m, box = self:_makeGift(self.presentFolder, isGold and 1.25 or 1, col, isGold and Color3.new(1, 1, 1) or GOLD)
+	m.Name = "Present_" .. id
+	if isGold then
+		box.Material = Enum.Material.Metal
+		local beam = self:_modelPart(m, Vector3.new(36, 1.1, 1.1), CFrame.new(0, 20, 0) * UP_CYL, GOLD, Enum.Material.Neon, Enum.PartType.Cylinder)
+		beam.Transparency = 0.45
+		local l = Instance.new("PointLight")
+		l.Color = GOLD
+		l.Range = 18
+		l.Brightness = 2
+		l.Parent = box
+	end
+	local pe = Instance.new("ParticleEmitter")
+	pe.Rate = isGold and 14 or 5
+	pe.Speed = NumberRange.new(1, 2.5)
+	pe.Lifetime = NumberRange.new(0.7, 1.3)
+	pe.Size = NumberSequence.new(0.5, 0)
+	pe.LightEmission = 0.8
+	pe.Color = ColorSequence.new(isGold and GOLD or Color3.new(1, 1, 1))
+	pe.Parent = box
+
+	local chute: any = nil
+	local y = gp.Y + 1.4
+	if fromSky then
+		y = self.groundY + 48
+		chute = Instance.new("Model")
+		chute.Name = "Chute"
+		chute.Parent = m
+		local cCol = isGold and GOLD or (self.rng:NextNumber() < 0.5 and RED or Color3.new(1, 1, 1))
+		self:_modelPart(chute, Vector3.new(7.5, 3.2, 7.5), CFrame.new(0, 8.2, 0), cCol, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		for k = 0, 3 do
+			local ang = (k / 4) * math.pi * 2 + math.pi / 4
+			local ox, oz = math.cos(ang) * 2.5, math.sin(ang) * 2.5
+			self:_modelPart(chute, Vector3.new(0.1, 5.2, 0.1), CFrame.new(ox * 0.6, 4.5, oz * 0.6) * CFrame.Angles(oz * 0.06, 0, -ox * 0.06), Color3.new(1, 1, 1))
+		end
+	end
+
+	m:PivotTo(CFrame.new(gp.X, y, gp.Z))
+	local rec = {
+		id = id,
+		model = m,
+		chute = chute,
+		x = gp.X,
+		z = gp.Z,
+		y = y,
+		groundY = gp.Y + 1.4,
+		value = isGold and 3 or 1,
+		isGold = isGold,
+		landed = not fromSky,
+		phase = self.rng:NextNumber(0, math.pi * 2),
+	}
+	table.insert(self.presents, rec)
+	self.presentById[id] = rec
+end
+
+function Game:_removePresent(rec)
+	local i = table.find(self.presents, rec)
+	if i then
+		table.remove(self.presents, i)
+	end
+	self.presentById[rec.id] = nil
+	if rec.model and rec.model.Parent then
+		rec.model:Destroy()
+	end
+end
+
+function Game:_seedInitialPresents()
+	for _ = 1, R.MAX_LOOSE do
+		self:_spawnPresent(self.rng:NextNumber() < 0.08, nil, false)
+	end
+end
+
+-- Core mechanics -------------------------------------------------------------
+
+function Game:_trySteal(a, requestedTarget)
+	if self.phase ~= "play" or self.finished or self.destroyed then
+		return
+	end
+	local now = os.clock()
+	if now < a.nextStealAt then
+		return
+	end
+	local posA = self:_pos(a)
+	if not posA then
+		return
+	end
+
+	-- 1. Sleigh stash raid: standing inside a rival's ring with presents banked.
+	local raidable = {}
+	for j = 1, #self.stashes do
+		local v = self.agents[j]
+		if j ~= a.seat and v and v.banked >= 1 and flatDist(posA, self.stashes[j].pos) <= R.BANK_RADIUS + 1 then
+			table.insert(raidable, v)
+		end
+	end
+	if #raidable > 0 and now >= a.nextRaidAt then
+		-- Prefer requested target's stash if they are one of the raidable ones.
+		local victim = raidable[1]
+		for _, v in ipairs(raidable) do
+			if type(requestedTarget) == "number" and v.seat == requestedTarget then
+				victim = v
+				break
+			end
+		end
+		if victim.raidShieldUntil > now then
+			-- Stash briefly shielded; fall through to pickpocket instead.
+		else
+			if a.carried >= R.CARRY_CAP then
+				a.nextStealAt = now + 0.5
+				self.ctx.send(a.seat, "stealFail", { reason = "Sack full — bank your presents at your sleigh first!" })
+				return
+			end
+			local take = math.min(victim.banked, R.STASH_RAID_AMOUNT, R.CARRY_CAP - a.carried)
+			victim.banked -= take
+			a.carried += take
+			a.stolen += take
+			a.nextRaidAt = now + R.STASH_RAID_COOLDOWN
+			a.nextStealAt = now + R.STEAL_COOLDOWN
+			victim.raidShieldUntil = now + R.STASH_RAID_SHIELD
+			a.wantedUntil = now + R.WANTED_TIME
+			self:_updateSackVisual(a, true)
+			self:_updateSackVisual(victim, true)
+			local raidPos = self.stashes[victim.seat].pos
+			self:_burst(raidPos + Vector3.new(0, 3, 0), GOLD, 36)
+			self:_floatText(posA + Vector3.new(0, 4, 0), "+" .. take .. " 🎁 RAID!", GOLD, 1.5)
+			self:_sound(raidPos, SND_HIT, 0.9, 160)
+			self.ctx.broadcast("stole", { seat = a.seat, victim = victim.seat, amount = take, kind = "stash" })
+			self.scoresDirty = true
+			return
+		end
+	end
+
+	-- 2. Pickpocket a rival's sack.
+	local candidates = {}
+	for _, v in ipairs(self.agents) do
+		if v.seat ~= a.seat and v.carried > 0 and now >= v.shieldUntil then
+			local pv = self:_pos(v)
+			if pv and flatDist(posA, pv) <= R.STEAL_RANGE then
+				table.insert(candidates, { v = v, pos = pv, d = flatDist(posA, pv) })
+			end
+		end
+	end
+	if #candidates == 0 then
+		a.nextStealAt = now + 0.45
+		self.ctx.send(a.seat, "stealFail", { reason = "No one close enough to rob — get near a rival carrying presents!" })
+		return
+	end
+	table.sort(candidates, function(x, y)
+		return x.d < y.d
+	end)
+	local chosen = candidates[1]
+	if type(requestedTarget) == "number" then
+		for _, c in ipairs(candidates) do
+			if c.v.seat == requestedTarget then
+				chosen = c
+				break
+			end
+		end
+	end
+	local victim = chosen.v
+	if a.carried >= R.CARRY_CAP then
+		a.nextStealAt = now + 0.5
+		self.ctx.send(a.seat, "stealFail", { reason = "Sack full — bank your presents at your sleigh first!" })
+		return
+	end
+
+	local amount = self.finalHeist and R.FINAL_STEAL_AMOUNT or R.STEAL_AMOUNT
+	local take = math.min(victim.carried, amount, R.CARRY_CAP - a.carried)
+	victim.carried -= take
+	a.carried += take
+	a.stolen += take
+	a.nextStealAt = now + R.STEAL_COOLDOWN
+	victim.shieldUntil = now + R.STEAL_SHIELD
+	self:_updateSackVisual(a, true)
+	self:_updateSackVisual(victim, true)
+
+	-- Knockback shove on victim away from thief + snow poof.
+	local pv = self:_pos(victim)
+	if pv then
+		local away = flat(posA - pv)
+		local dir = away.Magnitude > 0.05 and away.Unit or Vector3.new(0, 0, 1)
+		self:_impulse(victim, dir * 42 + Vector3.new(0, 14, 0), 0.16)
+		self:_burst(pv + Vector3.new(0, 2, 0), SNOW, 20)
+		self:_floatText(pv + Vector3.new(0, 3.5, 0), "-" .. take .. " 🎁", C3(255, 95, 95), 1.3)
+		self:_sound(pv, SND_BAD, 0.75, 95)
+	end
+	self:_burst(posA + Vector3.new(0, 3, 0), a.color, 14)
+	self:_floatText(posA + Vector3.new(0, 4.5, 0), "+" .. take .. " 🎁", C3(120, 255, 150), 1.3)
+	self:_sound(posA, SND_SWOOSH, 0.8, 120)
+	self.ctx.broadcast("stole", { seat = a.seat, victim = victim.seat, amount = take, kind = "sack" })
+	self.scoresDirty = true
+end
+
+function Game:_tryDash(a)
+	if self.phase ~= "play" or self.finished or self.destroyed then
+		return
+	end
+	local now = os.clock()
+	if now < a.dashReadyAt then
+		return
+	end
+	a.dashReadyAt = now + R.DASH_COOLDOWN
+	local root = self:_root(a)
+	local hum = self:_humanoid(a)
+	local dir = Vector3.new(0, 0, -1)
+	if hum and hum.MoveDirection.Magnitude > 0.05 then
+		dir = flat(hum.MoveDirection).Unit
+	elseif root then
+		dir = flat(root.CFrame.LookVector).Unit
+	end
+	if root then
+		self:_burst(root.Position - Vector3.new(0, 2, 0), SNOW, 16)
+	end
+	self:_impulse(a, dir * 62 + Vector3.new(0, 8, 0), 0.2)
+	self:_sound(root and root.Position or self.stashes[a.seat].pos, SND_SWOOSH, 0.7, 100)
+	self.ctx.send(a.seat, "dashed", { cd = R.DASH_COOLDOWN })
+end
+
+function Game:_updateBanks(now: number)
+	for _, a in ipairs(self.agents) do
+		if a.carried > 0 and now >= a.nextBankAt then
+			local p = self:_pos(a)
+			if p and flatDist(p, self.stashes[a.seat].pos) <= R.BANK_RADIUS then
+				local n = a.carried
+				a.banked += n
+				a.carried = 0
+				a.nextBankAt = now + R.BANK_COOLDOWN
+				self:_updateSackVisual(a, true)
+				local stPos = self.stashes[a.seat].pos
+				self:_burst(stPos + Vector3.new(0, 3, 0), a.color, 26)
+				self:_floatText(stPos + Vector3.new(0, 4, 0), "+" .. n .. " BANKED!", GOLD, 1.4)
+				self:_sound(stPos, SND_COIN, 0.7, 130)
+				self.ctx.send(a.seat, "banked", { n = n, banked = a.banked })
+				self.scoresDirty = true
+			end
+		end
+	end
+end
+
+function Game:_updatePickups(dt: number, now: number)
+	for i = #self.presents, 1, -1 do
+		local rec = self.presents[i]
+		if not rec.landed then
+			rec.y = math.max(rec.groundY, rec.y - 13 * dt)
+			rec.model:PivotTo(CFrame.new(rec.x, rec.y, rec.z) * CFrame.Angles(0, now * 1.4 + rec.phase, 0))
+			if rec.y <= rec.groundY + 0.05 then
+				rec.landed = true
+				if rec.chute and rec.chute.Parent then
+					rec.chute:Destroy()
+				end
+			end
+		else
+			for _, a in ipairs(self.agents) do
+				if a.carried < R.CARRY_CAP then
+					local p = self:_pos(a)
+					if p and flatDist(p, Vector3.new(rec.x, rec.y, rec.z)) <= R.PICKUP_RADIUS and math.abs(p.Y - rec.y) < 8 then
+						local take = math.min(rec.value, R.CARRY_CAP - a.carried)
+						a.carried += take
+						a.collected += take
+						self:_updateSackVisual(a, true)
+						local pPos = Vector3.new(rec.x, rec.y, rec.z)
+						self:_burst(pPos, rec.isGold and GOLD or a.color, rec.isGold and 30 or 14)
+						self:_floatText(pPos + Vector3.new(0, 1, 0), rec.isGold and "+3 GOLD!" or "+1 🎁", rec.isGold and GOLD or Color3.new(1, 1, 1), 1.0)
+						self:_sound(pPos, rec.isGold and SND_COIN or SND_PICK, 0.5, 90)
+						self:_removePresent(rec)
+						self.scoresDirty = true
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Bots -----------------------------------------------------------------------
+
+function Game:_botTargetPos(a): Vector3?
+	local t = a.bot.target
+	if not t then
+		return nil
+	end
+	if t.kind == "present" then
+		local rec = self.presentById[t.presentId]
+		if not rec or not rec.landed then
+			a.bot.target = nil
+			return nil
+		end
+		return Vector3.new(rec.x, self.groundY, rec.z)
+	elseif t.kind == "rob" then
+		local v = self.agents[t.seat]
+		if not v or v.carried <= 0 then
+			a.bot.target = nil
+			return nil
+		end
+		local pv = self:_pos(v)
+		return pv or t.pos
+	end
+	return t.pos
+end
+
+function Game:_botChoose(a, pos: Vector3, now: number)
+	local left = math.max(0, (self.phaseEndClock or now) - now)
+	local B = a.bot
+	-- 1. Go bank when sack is full enough (or end is near).
+	if a.carried >= B.depositAt or (left < 28 and a.carried >= 3) or a.carried >= R.CARRY_CAP then
+		B.target = { kind = "bank", pos = self.stashes[a.seat].pos }
+		return
+	end
+	-- 2. Rob a nearby loaded rival.
+	if a.carried <= R.CARRY_CAP - 3 and now >= a.nextStealAt and self.rng:NextNumber() < B.aggression then
+		local bestV, bestD = nil, 36
+		for _, v in ipairs(self.agents) do
+			if v.seat ~= a.seat and v.carried >= 4 and now >= v.shieldUntil then
+				local pv = self:_pos(v)
+				if pv then
+					local d = flatDist(pos, pv)
+					if d < bestD then
+						bestD, bestV = d, v
+					end
+				end
+			end
+		end
+		if bestV then
+			B.target = { kind = "rob", seat = bestV.seat, pos = self:_pos(bestV) }
+			return
+		end
+	end
+	-- 3. Occasionally sneak in to raid a rich sleigh stash.
+	if a.carried <= R.CARRY_CAP - 6 and now >= a.nextRaidAt and now - B.lastRaidBot > 28 and self.rng:NextNumber() < 0.14 then
+		local bestS, bestD = nil, 55
+		for j = 1, #self.stashes do
+			local v = self.agents[j]
+			if j ~= a.seat and v and v.banked >= 14 and now >= v.raidShieldUntil then
+				local d = flatDist(pos, self.stashes[j].pos)
+				if d < bestD then
+					bestD, bestS = d, j
+				end
+			end
+		end
+		if bestS then
+			B.target = { kind = "raid", seat = bestS, pos = self.stashes[bestS].pos }
+			B.lastRaidBot = now
+			return
+		end
+	end
+	-- 4. Hunt loose presents (prefer gold + closer).
+	local bestRec, bestScore = nil, math.huge
+	for _, rec in ipairs(self.presents) do
+		if rec.landed then
+			local d = Vector3.new(pos.X - rec.x, 0, pos.Z - rec.z).Magnitude
+			local score = d - (rec.isGold and 24 or 0) + self.rng:NextNumber(0, 12)
+			if score < bestScore then
+				bestScore, bestRec = score, rec
+			end
+		end
+	end
+	if bestRec then
+		B.target = { kind = "present", presentId = bestRec.id, pos = Vector3.new(bestRec.x, self.groundY, bestRec.z) }
+	else
+		-- Nothing loose right now (air drop incoming): patrol around inner ring.
+		local ang = self.rng:NextNumber(0, math.pi * 2)
+		B.target = { kind = "roam", pos = self:_w(math.cos(ang) * 34, 0, math.sin(ang) * 34) }
+	end
+end
+
+function Game:_planBotPath(a, target: Vector3)
+	local B = a.bot
+	if B.planning or not a.botPath then
+		return
+	end
+	local now = os.clock()
+	if now < B.planAt then
+		return
+	end
+	B.planning = true
+	B.planAt = now + 1.6
+	B.plannedGoal = target
+	local token = B.planToken + 1
+	B.planToken = token
+	local pathObj = a.botPath
+	local from = Vector3.new(target.X, self.groundY + 3, target.Z)
+	task.spawn(function()
+		local ok = pcall(function()
+			pathObj:ComputeAsync(a.lastPos, from)
+		end)
+		local wps = {}
+		if ok and pathObj.Status == Enum.PathStatus.Success then
+			for _, wp in ipairs(pathObj:GetWaypoints()) do
+				table.insert(wps, wp.Position)
+			end
+		end
+		if not self.destroyed and not self.finished and a.isBot and B.planToken == token then
+			B.wps = wps
+			B.wi = math.min(2, #wps)
+		end
+		B.planning = false
+	end)
+end
+
+function Game:_botStep(a, now: number)
+	if self.phase ~= "play" or self.finished or self.destroyed or not a.isBot then
+		return
+	end
+	local hum = self:_humanoid(a)
+	if not hum then
+		return
+	end
+	if hum.Health <= 0 then
+		hum.Health = hum.MaxHealth
+	end
+	local root = self:_root(a)
+	if not root then
+		return
+	end
+	local pos = root.Position
+	a.lastPos = pos
+
+	-- Keep bot speed stable.
+	hum.WalkSpeed = a.botSpeed
+
+	local B = a.bot
+	if now >= B.thinkAt or not B.target then
+		B.thinkAt = now + 0.45
+		-- Validate current target is still worth chasing.
+		local tp = self:_botTargetPos(a)
+		local keep = false
+		if B.target and tp then
+			if B.target.kind == "bank" and a.carried > 0 then
+				keep = true
+			elseif B.target.kind == "rob" then
+				keep = flatDist(pos, tp) < 48
+			elseif B.target.kind == "raid" then
+				local v = self.agents[B.target.seat]
+				keep = v ~= nil and v.banked > 0 and flatDist(pos, tp) < 60
+			else
+				keep = true
+			end
+		end
+		if not keep then
+			self:_botChoose(a, pos, now)
+		end
+	end
+
+	local target = self:_botTargetPos(a)
+	if not target then
+		self:_botChoose(a, pos, now)
+		target = self:_botTargetPos(a)
+	end
+	if not target then
+		hum:MoveTo(pos)
+		return
+	end
+
+	local dGoal = flatDist(pos, target)
+	-- Contextual actions.
+	if B.target then
+		if B.target.kind == "rob" and dGoal <= R.STEAL_RANGE * 0.82 then
+			self:_trySteal(a, B.target.seat)
+		elseif B.target.kind == "raid" and dGoal <= R.BANK_RADIUS * 0.7 then
+			self:_trySteal(a, B.target.seat)
+			B.target = nil
+			return
+		end
+	end
+
+	-- Opportunistic dash when escaping with loot or chasing close target.
+	if now >= a.dashReadyAt and (a.carried >= 8 and dGoal > 22) and self.rng:NextNumber() < 0.03 then
+		self:_tryDash(a)
+	end
+
+	-- Stuck check every 1.2s.
+	if now - B.stuckT > 1.2 then
+		if dGoal > 6 and flatDist(pos, B.stuckRef) < 1.8 then
+			hum.Jump = true
+			B.wps = {}
+			B.planAt = 0
+			B.nudgeUntil = now + 0.7
+			B.nudgePos = pos + Vector3.new(self.rng:NextNumber(-10, 10), 0, self.rng:NextNumber(-10, 10))
+		end
+		B.stuckRef = pos
+		B.stuckT = now
+	end
+
+	local moveGoal = target
+	if B.nudgeUntil > now and B.nudgePos then
+		moveGoal = B.nudgePos
+	elseif dGoal > 16 then
+		-- Use pathfinding waypoints for longer trips.
+		if #B.wps == 0 or not B.plannedGoal or (flat(B.plannedGoal - target)).Magnitude > 11 then
+			self:_planBotPath(a, target)
+		end
+		local wp = B.wps[B.wi]
+		while wp and flatDist(pos, wp) < 4 and B.wi < #B.wps do
+			B.wi += 1
+			wp = B.wps[B.wi]
+		end
+		if wp then
+			moveGoal = Vector3.new(wp.X, self.groundY + 3, wp.Z)
+		end
+	end
+
+	-- Smooth MoveTo updates (avoid restarting path every tick; beat 8s timeout).
+	if not B.lastMoveGoal or (flat(B.lastMoveGoal - moveGoal)).Magnitude > 1.8 or now - (B.lastMoveAt or 0) > 0.8 then
+		B.lastMoveGoal = moveGoal
+		B.lastMoveAt = now
+		hum:MoveTo(moveGoal)
+	end
+end
+
+-- Match loop & lifecycle -----------------------------------------------------
+
+function Game:_broadcastScores(force: boolean?)
+	local now = os.clock()
+	if not force and (not self.scoresDirty) and now - self.lastSync < 0.5 then
+		return
+	end
+	if not force and now - self.lastSync < 0.25 then
+		return
+	end
+	self.lastSync = now
+	self.scoresDirty = false
+
+	local n = #self.agents
+	local banked, carried, wanted = {}, {}, {}
+	local bestSeat, bestBank = 0, -1
+	for i = 1, n do
+		local a = self.agents[i]
+		banked[i] = a.banked
+		carried[i] = a.carried
+		wanted[i] = a.wantedUntil > now and true or false
+		if a.banked > bestBank then
+			bestBank = a.banked
+			bestSeat = a.seat
+		end
+	end
+
+	local leader = (bestBank > 0) and bestSeat or 0
+	self.leaderSeat = leader
+	for _, a in ipairs(self.agents) do
+		self:_refreshTag(a, leader)
+		local st = self.stashes[a.seat]
+		local txt = "🏠 " .. a.banked .. " banked"
+		if st and st.signLabel and txt ~= st.lastBankedText then
+			st.lastBankedText = txt
+			st.signLabel.Text = txt
+		end
+		if st and st.lootBoxes then
+			local shown = a.banked > 0 and math.min(#st.lootBoxes, math.ceil(a.banked / 3)) or 0
+			if shown ~= st.lastShownLoot then
+				st.lastShownLoot = shown
+				for idx, box in ipairs(st.lootBoxes) do
+					local vis = idx <= shown
+					for _, d in ipairs(box.model:GetDescendants()) do
+						if d:IsA("BasePart") then
+							d.Transparency = vis and 0 or 1
+						end
+					end
+				end
+			end
+		end
+	end
+
+	local left = self.phase == "play" and math.max(0, (self.phaseEndClock or now) - now) or 0
+	self.ctx.broadcast("sync", { left = left, banked = banked, carried = carried, wanted = wanted, leader = leader, final = self.finalHeist })
+end
+
+function Game:_restoreHumans()
+	for _, a in ipairs(self.agents) do
+		self:_clearSackVisual(a)
+		if a.player and not a.isBot then
+			local root = self:_root(a)
+			if root then
+				root.Anchored = false
+			end
+			pcall(function()
+				self.ctx.setMovement(a.seat, true)
+			end)
+			local hum = self:_humanoid(a)
+			if hum then
+				hum.WalkSpeed = 16
+				hum.UseJumpPower = true
+				hum.JumpPower = 50
+				hum.PlatformStand = false
+				hum.Sit = false
+			end
+		end
+	end
+end
+
+function Game:_finish(reason: string)
+	if self.finished or self.destroyed then
+		return
+	end
+	self.finished = true
+	self.phase = "over"
+
+	local sorted = {}
+	for _, a in ipairs(self.agents) do
+		local hum = a.isBot and self:_humanoid(a) or nil
+		if hum then
+			hum:MoveTo(self:_pos(a) or self.stashes[a.seat].pos)
+		end
+		table.insert(sorted, a)
+	end
+	table.sort(sorted, function(x, y)
+		if x.banked ~= y.banked then
+			return x.banked > y.banked
+		end
+		if x.stolen ~= y.stolen then
+			return x.stolen > y.stolen
+		end
+		if x.collected ~= y.collected then
+			return x.collected > y.collected
+		end
+		return x.seat < y.seat
+	end)
+	local ranking, standings = {}, {}
+	for _, a in ipairs(sorted) do
+		table.insert(ranking, a.seat)
+		table.insert(standings, { seat = a.seat, banked = a.banked, stolen = a.stolen })
+	end
+
+	self:_restoreHumans()
+
+	local winner = sorted[1]
+	local wPos = self:_pos(winner) or self.stashes[winner.seat].pos
+	self:_burst(wPos + Vector3.new(0, 4, 0), GOLD, 80)
+	self:_burst(wPos + Vector3.new(0, 8, 0), winner.color, 60)
+	self:_sound(wPos, SND_WIN, 1, 400)
+	self:_floatText(wPos + Vector3.new(0, 6, 0), "🏆 " .. winner.name .. " WINS!", GOLD, 3.2)
+	self.ctx.broadcast("result", { winnerSeat = winner.seat, standings = standings, reason = reason or "time" })
+
+	task.delay(R.END_SHOW_TIME, function()
+		if not self.destroyed then
+			self.ctx.finish(ranking)
+		end
+	end)
+end
+
+function Game:_runMatch()
+	local ctx = self.ctx
+	-- Intro: 5 s to see your sleigh and scope out the village.
+	self.phase = "intro"
+	local stashList = {}
+	for i = 1, #self.stashes do
+		table.insert(stashList, { seat = i, pos = self.stashes[i].pos })
+	end
+	ctx.broadcast("setup", {
+		playTime = R.PLAY_TIME,
+		introTime = R.INTRO_TIME,
+		carryCap = R.CARRY_CAP,
+		stashes = stashList,
+	})
+	ctx.broadcast("phase", { phase = "intro", left = R.INTRO_TIME })
+	task.wait(R.INTRO_TIME)
+	if self.destroyed or self.finished then
+		return
+	end
+
+	-- Go!
+	self.phase = "play"
+	self.phaseEndClock = os.clock() + R.PLAY_TIME
+	for _, a in ipairs(self.agents) do
+		if a.player and not a.isBot then
+			ctx.setMovement(a.seat, true)
+			local hum = self:_humanoid(a)
+			if hum then
+				hum.WalkSpeed = R.BASE_WALK_SPEED
+				hum.UseJumpPower = true
+				hum.JumpPower = 50
+			end
+		end
+	end
+	ctx.broadcast("phase", { phase = "play", left = R.PLAY_TIME })
+	self:_broadcastScores(true)
+
+	-- Central loop: pickups, banking, spawns, bots, HUD sync.
+	local accBot = 0
+	local accSpawn = 0
+	while not self.destroyed and not self.finished do
+		local dt = task.wait(0.2)
+		if self.destroyed or self.finished then
+			return
+		end
+		local now = os.clock()
+		local left = self.phaseEndClock - now
+		if left <= 0 then
+			break
+		end
+
+		-- Events by time left.
+		if not self.aired and left <= R.AIRDROP_AT then
+			self.aired = true
+			ctx.broadcast("airdrop", { count = 14 })
+			ctx.broadcast("banner", { text = "🎁 PRESENT AIR DROP!", color = GOLD })
+			for i = 1, 14 do
+				task.delay((i - 1) * 0.35, function()
+					if not self.destroyed and not self.finished then
+						local ang = self.rng:NextNumber(0, math.pi * 2)
+						local r = self.rng:NextNumber(8, 58)
+						self:_spawnPresent(i <= 3 or self.rng:NextNumber() < 0.2, self:_w(math.cos(ang) * r, 0, math.sin(ang) * r), true)
+					end
+				end)
+			end
+		end
+		if not self.minuteWarned and left <= 60 then
+			self.minuteWarned = true
+			ctx.broadcast("banner", { text = "⏰ ONE MINUTE LEFT!", color = C3(255, 180, 60) })
+			self:_sound(self.originPos + Vector3.new(0, 10, 0), SND_CLICK, 0.8, 500)
+		end
+		if not self.finalHeist and left <= R.FINAL_AT then
+			self.finalHeist = true
+			ctx.broadcast("final", { left = left })
+			ctx.broadcast("banner", { text = "🔥 FINAL HEIST — DOUBLE STEALS!", color = C3(255, 90, 60) })
+			for _ = 1, 5 do
+				local ang = self.rng:NextNumber(0, math.pi * 2)
+				local r = self.rng:NextNumber(12, 48)
+				self:_spawnPresent(true, self:_w(math.cos(ang) * r, 0, math.sin(ang) * r), true)
+			end
+		end
+
+		self:_updatePickups(dt, now)
+		self:_updateBanks(now)
+
+		-- Trickle spawns keep the village stocked.
+		accSpawn += dt
+		local targetCount = self.finalHeist and (R.MAX_LOOSE + 12) or R.MAX_LOOSE
+		local interval = self.finalHeist and 0.28 or 0.65
+		if accSpawn >= interval then
+			accSpawn = 0
+			local landedCount = 0
+			for _, p in ipairs(self.presents) do
+				if p.landed then
+					landedCount += 1
+				end
+			end
+			if landedCount < targetCount then
+				self:_spawnPresent(self.finalHeist and self.rng:NextNumber() < 0.22 or self.rng:NextNumber() < 0.07, nil, true)
+			end
+		end
+
+		-- Bots think/step at ~5 Hz.
+		accBot += dt
+		if accBot >= 0.2 then
+			accBot = 0
+			for _, a in ipairs(self.agents) do
+				if a.isBot then
+					local ok, err = pcall(function()
+						self:_botStep(a, now)
+					end)
+					if not ok then
+						warn("[PresentHeist] bot step error", err)
+					end
+				end
+			end
+		end
+
+		self:_broadcastScores(false)
+	end
+
+	self:_finish("time")
+end
+
+-- Contract -------------------------------------------------------------------
+
+function Game:Start()
+	if self.destroyed or self.finished then
+		return
+	end
+	task.spawn(function()
+		local ok, err = pcall(function()
+			self:_runMatch()
+		end)
+		if not ok then
+			warn("[PresentHeist] match loop error:", err)
+			if not self.destroyed and not self.finished then
+				self:_finish("error")
+			end
+		end
+	end)
+	task.delay(R.MATCH_CAP, function()
+		if not self.destroyed and not self.finished then
+			self:_finish("cap")
+		end
+	end)
+end
+
+function Game:OnAction(player: Player, seatIndex: number, action: any, data: any)
+	if self.destroyed or self.finished or type(action) ~= "string" then
+		return
+	end
+	local a = self.agents[seatIndex]
+	if not a or a.player ~= player or a.isBot then
+		return
+	end
+	if action == "steal" then
+		local target = type(data) == "table" and data.target or nil
+		if type(target) ~= "number" then
+			target = nil
+		end
+		self:_trySteal(a, target)
+	elseif action == "dash" then
+		self:_tryDash(a)
+	end
+end
+
+function Game:OnPlayerLeft(player: Player, seatIndex: number)
+	local a = self.agents[seatIndex]
+	if not a then
+		return
+	end
+	local char = player.Character
+	local r = char and char:FindFirstChild("HumanoidRootPart")
+	local leavePos = (r and r:IsA("BasePart")) and Vector3.new(r.Position.X, self.groundY + 3.5, r.Position.Z) or a.lastSafePos
+	self:_clearSackVisual(a)
+	if char then
+		for _, d in ipairs(char:GetChildren()) do
+			if d.Name == "HeistSack" or d.Name == "HeistTag" then
+				d:Destroy()
+			end
+		end
+	end
+	a.player = nil
+	a.isBot = true
+	if self.destroyed or self.finished then
+		return
+	end
+	self:_spawnBotRig(a, CFrame.new(leavePos or (self.stashes[seatIndex].pos + Vector3.new(0, 3.5, 0))))
+	self.ctx.broadcast("toast", { text = a.name .. " left — a bot thief took over their sack!", kind = "info" })
+	self.scoresDirty = true
+end
+
+function Game:Destroy()
+	if self.destroyed then
+		return
+	end
+	self.destroyed = true
+	for _, c in ipairs(self.conns) do
+		c:Disconnect()
+	end
+	table.clear(self.conns)
+	self:_restoreHumans()
+	for _, a in ipairs(self.agents or {}) do
+		if a.botModel and a.botModel.Parent then
+			a.botModel:Destroy()
+		end
+		a.botModel = nil
+	end
+end
+
+return Game
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001C"><Properties><string name="Name">Realty</string><ProtectedString name="Source"><![CDATA[-- Realty Rumble — server game module.
 -- A property-trading board game in the (original) city of Bigman Bay, played on
 -- a giant 3D board where the players' avatars ARE the tokens.
 --
@@ -17066,7 +18927,7 @@ function Game:Destroy()
 end
 
 return Game
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001B"><Properties><string name="Name">StackAttack</string><ProtectedString name="Source"><![CDATA[-- Stack Attack (game id "stackattack") — server module.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001D"><Properties><string name="Name">StackAttack</string><ProtectedString name="Source"><![CDATA[-- Stack Attack (game id "stackattack") — server module.
 -- Original turn-based stacking game on a floating sky island. Each player has a
 -- crane claw that swings over a shared tower; release to drop a real physics
 -- block. Blocks still standing after settling score; toppling the tower costs
@@ -18372,7 +20233,7 @@ function Game:Destroy()
 end
 
 return Game
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001C"><Properties><string name="Name">Trivia</string><ProtectedString name="Source"><![CDATA[-- Trivia Showdown — server module. Quiz-show arena, 10 rounds, speed scoring,
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000001E"><Properties><string name="Name">Trivia</string><ProtectedString name="Source"><![CDATA[-- Trivia Showdown — server module. Quiz-show arena, 10 rounds, speed scoring,
 -- power-ups, bots. The server owns the clock and the answers: the correct
 -- answer index is only sent in the "reveal" message.
 --
@@ -19381,7 +21242,7 @@ function Game:Destroy()
 end
 
 return Game
-]]></ProtectedString></Properties></Item></Item><Item class="Script" referent="RBX0000001E"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Server bootstrap: remotes, data, hub world, matchmaking, shop.
+]]></ProtectedString></Properties></Item></Item><Item class="Script" referent="RBX00000020"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Server bootstrap: remotes, data, hub world, matchmaking, shop.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19401,6 +21262,7 @@ local MatchService = require(Services:WaitForChild("MatchService"))
 local ShopService = require(Services:WaitForChild("ShopService"))
 local ProgressService = require(Services:WaitForChild("ProgressService"))
 local WinterWorld = require(Services:WaitForChild("WinterWorld"))
+local SantaWorld = require(Services:WaitForChild("SantaWorld"))
 
 Players.RespawnTime = 2
 
@@ -19432,6 +21294,17 @@ end
 
 local matchHandlers = MatchService.Init(DataService, HubWorld, ProgressService)
 local shopHandlers = ShopService.Init(DataService)
+-- Surprise Santa visits run in the main hub (needs Hub + DataService + ShopService).
+-- Isolated in pcall so a seasonal feature can never stop the game loading.
+local santaHandlers = {}
+do
+	local santaOk, santaRes = pcall(SantaWorld.Init, DataService, ShopService)
+	if santaOk and type(santaRes) == "table" then
+		santaHandlers = santaRes
+	elseif not santaOk then
+		warn("[GameNight] Santa visits failed:", santaRes)
+	end
+end
 HubWorld.StartLeaderboardLoop(function()
 	return ShopService.cachedTop or {}
 end)
@@ -19458,7 +21331,7 @@ Net.Get("HubRequest").OnServerInvoke = function(player: Player, req: any, data: 
 		DataService.Push(player)
 		return { ok = true }
 	end
-	local handler = matchHandlers[req] or shopHandlers[req] or progressHandlers[req]
+	local handler = matchHandlers[req] or shopHandlers[req] or progressHandlers[req] or santaHandlers[req]
 	if not handler then
 		return { ok = false }
 	end
@@ -19471,7 +21344,7 @@ Net.Get("HubRequest").OnServerInvoke = function(player: Player, req: any, data: 
 end
 
 print("[GameNight] server ready")
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX00000027"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX0000001F"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Player profiles: coins, XP/levels, wins, owned + equipped cosmetics,
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000002A"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Player profiles: coins, XP/levels, wins, owned + equipped cosmetics,
 -- daily streak, spins. Saved with DataStoreService (falls back to memory when
 -- Studio has no API access, so the game still runs while testing).
 
@@ -19938,7 +21811,7 @@ function DataService.Init()
 end
 
 return DataService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">Gifts</string><ProtectedString name="Source"><![CDATA[-- Free gifts from the owner, keyed by Roblox user ID. Server-only: this file
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">Gifts</string><ProtectedString name="Source"><![CDATA[-- Free gifts from the owner, keyed by Roblox user ID. Server-only: this file
 -- lives in ServerScriptService, so players can't read it.
 --   passes    = true  -> every game pass perk, for as long as the entry exists
 --   products  = {...} -> each listed product once, ever (saved on the profile
@@ -19999,7 +21872,7 @@ function Gifts.Pay(userId: number, p): (number?, number?)
 end
 
 return Gifts
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">HubFun</string><ProtectedString name="Source"><![CDATA[-- Fun extras for the hub lobby: spinning coins, Sky Climb obby, launch pads,
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000023"><Properties><string name="Name">HubFun</string><ProtectedString name="Source"><![CDATA[-- Fun extras for the hub lobby: spinning coins, Sky Climb obby, launch pads,
 -- dance floor + disco ball, ball pit, fireworks show, speed strips.
 -- Everything is built from Parts in code. Call HubFun.Build(hubFolder, dataService).
 
@@ -20746,7 +22619,7 @@ function HubFun.Build(hubFolder: Folder, dataService)
 end
 
 return HubFun
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">HubWorld</string><ProtectedString name="Source"><![CDATA[-- Builds the hub plaza from code: neon floor, a queue portal per game in an
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">HubWorld</string><ProtectedString name="Source"><![CDATA[-- Builds the hub plaza from code: neon floor, a queue portal per game in an
 -- arc, live queue signs, shop / lucky spin / daily reward / Robux stalls,
 -- a VIP lounge and a leaderboard wall.
 
@@ -21674,7 +23547,7 @@ function HubWorld.StartLeaderboardLoop(getTop: () -> any)
 end
 
 return HubWorld
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000023"><Properties><string name="Name">MatchService</string><ProtectedString name="Source"><![CDATA[-- Queues, bot-fill, arena allocation, session lifecycle, input routing and
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000025"><Properties><string name="Name">MatchService</string><ProtectedString name="Source"><![CDATA[-- Queues, bot-fill, arena allocation, session lifecycle, input routing and
 -- end-of-match rewards. See ARCHITECTURE.md for the game-module contract.
 
 local Players = game:GetService("Players")
@@ -21868,8 +23741,8 @@ local function teleportChar(player: Player, cf: CFrame)
 	end
 end
 
--- Floating names would show where someone is hiding in these games.
-local HIDE_NAMEPLATES = { deadeye = true, hidegarden = true }
+-- Floating default titles would overlap these games' own tags or give away hiding.
+local HIDE_NAMEPLATES = { deadeye = true, hidegarden = true, presentheist = true }
 
 local function sendHome(player: Player)
 	player:SetAttribute("HideNameplate", nil)
@@ -22466,7 +24339,7 @@ function MatchService.Init(dataService, hubWorld, progressService)
 end
 
 return MatchService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">ProgressService</string><ProtectedString name="Source"><![CDATA[-- Daily quests, playtime gifts, level rewards and first-match bonuses.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">ProgressService</string><ProtectedString name="Source"><![CDATA[-- Daily quests, playtime gifts, level rewards and first-match bonuses.
 -- Tuning lives in Shared/Progression.lua. All progress is counted and paid
 -- here on the server; the client only asks to claim.
 
@@ -22789,7 +24662,983 @@ function ProgressService.Init(dataService)
 end
 
 return ProgressService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000025"><Properties><string name="Name">ShopService</string><ProtectedString name="Source"><![CDATA[-- Monetization + economy endpoints:
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">SantaWorld</string><ProtectedString name="Source"><![CDATA[-- Surprise Santa visits in the main hub. Server-only (Services/SantaWorld.lua).
+--
+-- Every Config.Santa.interval (300s = 5 minutes, start-to-start) Santa flies in
+-- on his sleigh pulled by three reindeer, circles the plaza and tosses waves of
+-- parachute presents, then flies home. Leftover presents stay for a while after
+-- he leaves. Each present can be collected ONCE PER PLAYER (each client hides
+-- the ones they personally opened, just like the daily gift hunt).
+--
+-- Tuning lives in Config.Santa. Loot rolls happen ONLY on the server at the
+-- moment of pickup — nothing about a present's prize is stored on Instances.
+-- Everything here is FREE (never sold for Robux), and exact odds are shown in
+-- the "santa" menu and tracked on the hub info board.
+
+local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Net = require(Shared:WaitForChild("Net"))
+
+local SantaWorld = {}
+local DataService, ShopService
+
+local UP_CYL = CFrame.Angles(0, 0, math.pi / 2)
+local SNOW = Color3.fromRGB(240, 246, 255)
+local RED = Color3.fromRGB(205, 30, 48)
+local GOLD = Color3.fromRGB(240, 185, 50)
+local METAL = Color3.fromRGB(34, 38, 58)
+local BOARD_POS = Vector3.new(25, 0, 23) -- right of spawn next to fountain (mirror of Winter's left board at -25, 23)
+local PLAZA_CENTRE = Vector3.new(0, 0, 8)
+
+local BOX_COLORS = {
+	Color3.fromRGB(220, 45, 60),
+	Color3.fromRGB(40, 175, 95),
+	Color3.fromRGB(45, 115, 235),
+	Color3.fromRGB(235, 175, 45),
+	Color3.fromRGB(165, 85, 235),
+	Color3.fromRGB(235, 85, 165),
+}
+
+local rng = Random.new()
+local root: Folder
+local dropsRoot: Folder
+local conns: { RBXScriptConnection } = {}
+local running = false
+
+-- Schedule state (os.clock() based for monotonic countdowns).
+local phase = "waiting" -- "waiting" | "warn" | "here" | "off"
+local nextVisitClock = 0
+local visitEndClock = 0
+local warnedCycle = false
+local visitSeq = 0
+local visitRunning = false
+local boardStatusLabel: TextLabel? = nil
+local boardLastText: string? = nil
+local boardLastColor: Color3? = nil
+local statusAccum = 0
+
+-- Drops in the world right now: [dropId] = record.
+local drops: { [string]: any } = {}
+-- Per-player memory of what they have opened in the CURRENT visit.
+local visitClaimed: { [Player]: { [string]: boolean } } = {}
+local visitCount: { [Player]: number } = {}
+local capWarnedAt: { [Player]: number } = {}
+
+local function isActive(): boolean
+	return Config.Santa.enabled and (not Config.Santa.onlyDuringEvent or Config.EventActive(os.time()))
+end
+
+local function part(props, parent: Instance?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	for k, v in pairs(props) do
+		if k ~= "Parent" then
+			(p :: any)[k] = v
+		end
+	end
+	p.Parent = parent or root
+	return p
+end
+
+local function ball(d: number, cf: CFrame, color: Color3, parent: Instance?, extra): Part
+	local props = { Shape = Enum.PartType.Ball, Size = Vector3.new(d, d, d), CFrame = cf, Color = color }
+	if extra then
+		for k, v in pairs(extra) do
+			props[k] = v
+		end
+	end
+	return part(props, parent)
+end
+
+local function cyl(d: number, h: number, cfBottom: CFrame, color: Color3, parent: Instance?, extra): Part
+	local props = {
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(h, d, d),
+		CFrame = cfBottom * CFrame.new(0, h / 2, 0) * UP_CYL,
+		Color = color,
+	}
+	if extra then
+		for k, v in pairs(extra) do
+			props[k] = v
+		end
+	end
+	return part(props, parent)
+end
+
+local function light(parent: BasePart, color: Color3, range: number, brightness: number)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness
+	l.Parent = parent
+end
+
+local function soundAt(pos: Vector3, id: string, volume: number)
+	local holder = part({ Size = Vector3.one, Position = pos, Transparency = 1 }, root)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = volume
+	s.RollOffMaxDistance = 260
+	s.Parent = holder
+	s:Play()
+	Debris:AddItem(holder, 6)
+end
+
+-- Fixed-pixel stacked labels parented straight to the SurfaceGui. Explicit
+-- non-overlapping pixel boxes + MaxTextSize caps guarantee rows never overlap
+-- (unlike TextScaled + UIListLayout on small PixelsPerStud canvases).
+local function surfaceLines(target: BasePart, face: Enum.NormalId, lines, pps: number)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = face
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = pps
+	sg.LightInfluence = 0
+	sg.Parent = target
+	local H = math.floor(target.Size.Y * pps + 0.5)
+	local gap = math.max(3, math.floor(0.018 * H))
+	local heights = {}
+	local totalH = 0
+	for i, line in ipairs(lines) do
+		local hp = math.floor(line.h * H + 0.5)
+		heights[i] = hp
+		totalH += hp + (i > 1 and gap or 0)
+	end
+	local y = math.max(4, math.floor((H - totalH) / 2))
+	local labels = {}
+	for i, line in ipairs(lines) do
+		local hp = heights[i]
+		local l = Instance.new("TextLabel")
+		l.Position = UDim2.fromOffset(0, y)
+		l.Size = UDim2.new(1, 0, 0, hp)
+		l.BackgroundTransparency = 1
+		l.Text = line.text
+		l.TextWrapped = false
+		l.TextScaled = true
+		l.Font = line.font or Enum.Font.FredokaOne
+		l.TextColor3 = line.color or Color3.new(1, 1, 1)
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MinTextSize = 10
+		cap.MaxTextSize = math.max(12, math.floor(hp * 0.78))
+		cap.Parent = l
+		local st = Instance.new("UIStroke")
+		st.Thickness = 2
+		st.Parent = l
+		l.Parent = sg
+		labels[i] = l
+		y += hp + gap
+	end
+	return labels
+end
+
+-- Gift model built in local space around (0,0,0); PrimaryPart = box.
+local function makeGiftModel(parent: Instance, size: number, boxColor: Color3, ribbonColor: Color3): (Model, BasePart)
+	local m = Instance.new("Model")
+	m.Name = "Gift"
+	local function add(sx: number, sy: number, sz: number, ox: number, oy: number, oz: number, col: Color3): Part
+		return part({
+			Size = Vector3.new(sx, sy, sz) * size,
+			CFrame = CFrame.new(ox * size, oy * size, oz * size),
+			Color = col,
+		}, m)
+	end
+	local box = add(2.8, 2.4, 2.8, 0, 0, 0, boxColor)
+	add(3.05, 0.5, 3.05, 0, 1.3, 0, boxColor:Lerp(Color3.new(1, 1, 1), 0.15))
+	add(2.9, 2.46, 0.5, 0, 0, 0, ribbonColor)
+	add(0.5, 2.46, 2.9, 0, 0, 0, ribbonColor)
+	add(3.12, 0.55, 0.5, 0, 1.3, 0, ribbonColor)
+	add(0.5, 0.55, 3.12, 0, 1.3, 0, ribbonColor)
+	for _, side in ipairs({ -1, 1 }) do
+		local bow = add(1.15, 0.6, 0.45, side * 0.5, 1.85, 0, ribbonColor)
+		bow.CFrame = CFrame.new(side * 0.5 * size, 1.85 * size, 0) * CFrame.Angles(0, 0, math.rad(side * 24))
+	end
+	m.PrimaryPart = box
+	m.Parent = parent
+	return m, box
+end
+
+-- Sleigh + Santa + 3 reindeer. Forward = -Z, model pivot = sleigh floor centre.
+-- Returns model + parts of Santa's animated throwing arm (shoulder pivot local).
+local function buildSleigh(): (Model, BasePart, BasePart, BasePart)
+	local m = Instance.new("Model")
+	m.Name = "SantaSleigh"
+	local function add(sx: number, sy: number, sz: number, ox: number, oy: number, oz: number, col: Color3, mat: Enum.Material?): Part
+		return part({
+			Size = Vector3.new(sx, sy, sz),
+			CFrame = CFrame.new(ox, oy, oz),
+			Color = col,
+			Material = mat or Enum.Material.SmoothPlastic,
+		}, m)
+	end
+
+	local body = add(7, 3, 12, 0, 2.2, 0, RED)
+	add(7.4, 0.5, 12.4, 0, 3.8, 0, GOLD, Enum.Material.Metal)
+	add(7.4, 0.4, 12.4, 0, 0.8, 0, GOLD, Enum.Material.Metal)
+	add(7, 5, 1, 0, 4.5, 5.5, RED)
+	add(7.4, 0.6, 1.2, 0, 7.1, 5.5, GOLD, Enum.Material.Metal)
+	for _, side in ipairs({ -1, 1 }) do
+		add(0.8, 3.6, 12, side * 3.6, 3.2, 0, RED)
+		add(0.9, 0.4, 12.2, side * 3.6, 5.1, 0, GOLD, Enum.Material.Metal)
+	end
+	local prow = add(6.6, 0.8, 3.2, 0, 4.4, -6.4, GOLD, Enum.Material.Metal)
+	prow.CFrame = CFrame.new(0, 4.4, -6.4) * CFrame.Angles(math.rad(38), 0, 0)
+	for _, side in ipairs({ -1, 1 }) do
+		add(0.55, 0.55, 15, side * 3.5, 0.35, 0, GOLD, Enum.Material.Metal)
+		local tip = add(0.55, 0.55, 3, side * 3.5, 1.2, -8.1, GOLD, Enum.Material.Metal)
+		tip.CFrame = CFrame.new(side * 3.5, 1.2, -8.1) * CFrame.Angles(math.rad(-42), 0, 0)
+		add(0.45, 1.5, 0.45, side * 3.5, 1.0, -3, GOLD, Enum.Material.Metal)
+	end
+
+	-- Gift sack behind Santa with little presents peeking out.
+	local sack = ball(5.6, CFrame.new(0, 5.4, 3.6), Color3.fromRGB(175, 24, 38), m)
+	sack.Size = Vector3.new(5.6, 5.2, 5.4)
+	cyl(2.4, 0.7, CFrame.new(0, 7.6, 3.6), GOLD, m)
+	for i, col in ipairs(BOX_COLORS) do
+		local a = (i - 1) * 1.05
+		local gm = makeGiftModel(m, 0.5, col, GOLD)
+		gm.Name = "SackGift"
+		gm:PivotTo(CFrame.new(math.cos(a) * 1.2, 8.3 + (i % 2) * 0.4, 3.6 + math.sin(a) * 1.0) * CFrame.Angles(0.2, a, 0.15))
+	end
+
+	-- Santa sitting on the bench facing -Z.
+	local skin = Color3.fromRGB(255, 210, 172)
+	add(3.6, 3.8, 2.4, 0, 4.8, 1.6, RED, Enum.Material.Fabric)
+	add(3.8, 0.6, 2.6, 0, 3.1, 1.6, SNOW)
+	add(0.7, 3.8, 0.2, 0, 4.8, 0.32, SNOW)
+	add(3.7, 0.65, 2.5, 0, 4.0, 1.6, Color3.fromRGB(28, 24, 30))
+	add(1.0, 0.85, 0.25, 0, 4.0, 0.28, GOLD, Enum.Material.Metal)
+	for _, side in ipairs({ -1, 1 }) do
+		add(1.25, 1.4, 3.0, side * 1.0, 3.2, -0.4, RED)
+		add(1.25, 2.2, 1.3, side * 1.0, 2.4, -1.7, RED)
+		add(1.35, 1.0, 2.2, side * 1.0, 1.5, -2.2, Color3.fromRGB(28, 24, 30))
+	end
+	local leftArm = add(1.05, 3.0, 1.05, -2.25, 5.2, 0.8, RED)
+	leftArm.CFrame = CFrame.new(-2.25, 5.2, 0.8) * CFrame.Angles(math.rad(-25), 0, math.rad(-8))
+	ball(1.0, CFrame.new(-2.25, 4.0, -0.3), skin, m)
+	add(1.15, 0.5, 1.15, -2.25, 4.35, -0.15, SNOW)
+
+	ball(2.2, CFrame.new(0, 7.5, 1.6), skin, m)
+	ball(2.3, CFrame.new(0, 6.85, 0.85), SNOW, m)
+	ball(1.6, CFrame.new(0, 6.35, 0.6), SNOW, m)
+	ball(0.85, CFrame.new(0, 7.35, 0.42), Color3.fromRGB(250, 175, 160), m)
+	for _, side in ipairs({ -1, 1 }) do
+		ball(0.3, CFrame.new(side * 0.48, 7.8, 0.52), Color3.fromRGB(30, 24, 28), m)
+		ball(0.75, CFrame.new(side * 0.45, 7.05, 0.4), SNOW, m)
+	end
+	cyl(2.7, 0.7, CFrame.new(0, 8.25, 1.6), SNOW, m)
+	cyl(2.3, 1.0, CFrame.new(0, 8.8, 1.65), RED, m)
+	cyl(1.7, 0.9, CFrame.new(0.1, 9.7, 1.8), RED, m)
+	cyl(1.1, 0.8, CFrame.new(0.25, 10.5, 2.0), RED, m)
+	ball(1.1, CFrame.new(0.4, 11.4, 2.2), SNOW, m)
+
+	-- Right arm (animated from shoulder pivot so Santa tosses presents).
+	local armShoulder = Vector3.new(2.25, 6.1, 1.3)
+	local rightArm = part({ Size = Vector3.new(1.1, 3.1, 1.1), CFrame = CFrame.new(armShoulder + Vector3.new(0, -1.3, -0.2)), Color = RED }, m)
+	local rightHand = part({ Shape = Enum.PartType.Ball, Size = Vector3.new(1.05, 1.05, 1.05), CFrame = CFrame.new(armShoulder + Vector3.new(0, -2.8, -0.3)), Color = skin }, m)
+	local rightCuff = part({ Size = Vector3.new(1.2, 0.45, 1.2), CFrame = CFrame.new(armShoulder + Vector3.new(0, -2.5, -0.3)), Color = SNOW }, m)
+
+	-- Three reindeer in a flying V formation (offsets from sleigh pivot).
+	local deerOffsets = {
+		Vector3.new(-5.5, 0.5, -15),
+		Vector3.new(5.5, 0.5, -15),
+		Vector3.new(0, 1.0, -27),
+	}
+	local brown = Color3.fromRGB(128, 82, 48)
+	local tan = Color3.fromRGB(175, 125, 78)
+	for i, dOff in ipairs(deerOffsets) do
+		local function dpart(sx: number, sy: number, sz: number, ox: number, oy: number, oz: number, col: Color3): Part
+			return part({ Size = Vector3.new(sx, sy, sz), CFrame = CFrame.new(dOff.X + ox, dOff.Y + oy, dOff.Z + oz), Color = col }, m)
+		end
+		dpart(2.5, 2.6, 5.2, 0, 2.8, 0, brown)
+		local neck = dpart(1.6, 3.0, 1.7, 0, 4.6, -2.0, brown)
+		neck.CFrame = CFrame.new(dOff.X, dOff.Y + 4.6, dOff.Z - 2.0) * CFrame.Angles(math.rad(30), 0, 0)
+		dpart(1.9, 1.9, 2.8, 0, 6.2, -3.0, tan)
+		dpart(1.4, 1.3, 1.4, 0, 5.9, -4.4, tan)
+		for _, side in ipairs({ -1, 1 }) do
+			local beam = dpart(0.32, 2.8, 0.32, side * 0.7, 8.0, -2.7, tan)
+			beam.CFrame = CFrame.new(dOff.X + side * 0.7, dOff.Y + 8.0, dOff.Z - 2.7) * CFrame.Angles(0, 0, math.rad(-side * 22))
+			local tine = dpart(0.26, 1.6, 0.26, side * 1.25, 8.7, -3.2, tan)
+			tine.CFrame = CFrame.new(dOff.X + side * 1.25, dOff.Y + 8.7, dOff.Z - 3.2) * CFrame.Angles(math.rad(-35), 0, math.rad(-side * 45))
+			dpart(0.35, 1.2, 0.35, side * 0.85, 7.4, -2.2, Color3.fromRGB(95, 60, 35))
+		end
+		for _, side in ipairs({ -1, 1 }) do
+			local fl = dpart(0.7, 2.6, 0.7, side * 0.8, 1.8, -2.4, brown)
+			fl.CFrame = CFrame.new(dOff.X + side * 0.8, dOff.Y + 1.8, dOff.Z - 2.4) * CFrame.Angles(math.rad(-50), 0, 0)
+			dpart(0.75, 0.6, 0.75, side * 0.8, 1.4, -3.5, Color3.fromRGB(40, 32, 28))
+			local bl = dpart(0.7, 2.8, 0.7, side * 0.8, 2.0, 3.0, brown)
+			bl.CFrame = CFrame.new(dOff.X + side * 0.8, dOff.Y + 2.0, dOff.Z + 3.0) * CFrame.Angles(math.rad(62), 0, 0)
+			dpart(0.75, 0.6, 0.75, side * 0.8, 1.7, 4.2, Color3.fromRGB(40, 32, 28))
+		end
+		dpart(2.8, 0.45, 0.5, 0, 3.2, -2.1, RED)
+		ball(0.7, CFrame.new(dOff.X, dOff.Y + 2.8, dOff.Z - 2.4), GOLD, m)
+		if i == 3 then
+			ball(0.95, CFrame.new(dOff.X, dOff.Y + 6.0, dOff.Z - 5.15), Color3.fromRGB(255, 30, 40), m, { Material = Enum.Material.Neon })
+			local noseLight = part({ Size = Vector3.one, Position = Vector3.new(dOff.X, dOff.Y + 6.0, dOff.Z - 5.2), Transparency = 1 }, m)
+			light(noseLight, Color3.fromRGB(255, 40, 50), 16, 2.5)
+		end
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		part({ Size = Vector3.new(0.18, 0.18, 15), CFrame = CFrame.new(side * 3.4, 2.6, -12.5), Color = GOLD, Material = Enum.Material.Metal }, m)
+	end
+	part({ Size = Vector3.new(0.18, 0.18, 16), CFrame = CFrame.new(0, 3.0, -19), Color = GOLD, Material = Enum.Material.Metal }, m)
+
+	-- Magical stardust trail from the sleigh.
+	local trailAtt = part({ Size = Vector3.one, CFrame = CFrame.new(0, 1.8, 6.5), Transparency = 1 }, m)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Rate = 45
+	pe.Speed = NumberRange.new(2, 5)
+	pe.Lifetime = NumberRange.new(1.2, 2.2)
+	pe.SpreadAngle = Vector2.new(35, 35)
+	pe.Size = NumberSequence.new(0.8, 0)
+	pe.LightEmission = 1
+	pe.Color = ColorSequence.new(Color3.fromRGB(255, 235, 150), Color3.fromRGB(255, 120, 120))
+	pe.Parent = trailAtt
+
+	local tagPart = part({ Size = Vector3.one, CFrame = CFrame.new(0, 15, 0), Transparency = 1 }, m)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(330, 54)
+	bb.StudsOffset = Vector3.new(0, 4, 0)
+	bb.MaxDistance = 340
+	bb.LightInfluence = 0
+	bb.Parent = tagPart
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.fromScale(1, 1)
+	l.Text = "🎅 SANTA'S GIFT DROP!"
+	l.Font = Enum.Font.FredokaOne
+	l.TextScaled = true
+	l.TextColor3 = Color3.fromRGB(255, 225, 120)
+	l.TextStrokeTransparency = 0.15
+	l.Parent = bb
+
+	m.PrimaryPart = body
+	return m, rightArm, rightHand, rightCuff
+end
+
+-- Permanent "Santa's Visits" info board with live countdown + odds prompt.
+-- Sits on the right of spawn beside the fountain, mirroring Winter's left sign.
+local function buildBoard()
+	local facing = CFrame.lookAt(BOARD_POS, Vector3.new(0, 0, 46)) -- faces spawn
+	local panel = part({
+		Name = "SantaBoard",
+		Size = Vector3.new(13, 5.6, 0.6),
+		CFrame = facing * CFrame.new(0, 4.8, 0),
+		Color = Color3.fromRGB(20, 26, 48),
+		Material = Enum.Material.SmoothPlastic,
+	}, root)
+	for _, y in ipairs({ -2.85, 2.85 }) do
+		part({ Size = Vector3.new(13.4, 0.35, 0.85), CFrame = panel.CFrame * CFrame.new(0, y, 0), Color = RED, Material = Enum.Material.SmoothPlastic }, root)
+	end
+	part({ Size = Vector3.new(13.6, 0.5, 1.0), CFrame = panel.CFrame * CFrame.new(0, 3.05, 0), Color = SNOW, Material = Enum.Material.Snow }, root)
+	for _, side in ipairs({ -5.2, 5.2 }) do
+		part({ Size = Vector3.new(0.7, 5.0, 0.7), CFrame = facing * CFrame.new(side, 2.5, 0), Color = Color3.fromRGB(72, 48, 36), Material = Enum.Material.Wood }, root)
+	end
+	light(panel, Color3.fromRGB(255, 210, 110), 20, 1.2)
+
+	local labels = surfaceLines(panel, Enum.NormalId.Front, {
+		{ text = "🎅 SANTA'S VISITS", h = 0.22, color = Color3.fromRGB(255, 220, 100) },
+		{ text = "Next visit soon!", h = 0.25, color = Color3.new(1, 1, 1) },
+		{ text = "Free parachute gifts every 5 min", h = 0.2, color = Color3.fromRGB(160, 225, 255), font = Enum.Font.GothamBold },
+		{ text = "Press E to see prize odds", h = 0.18, color = Color3.fromRGB(205, 210, 230), font = Enum.Font.GothamBold },
+	}, 40)
+	boardStatusLabel = labels[2]
+	boardLastText = nil
+	surfaceLines(panel, Enum.NormalId.Back, {
+		{ text = "🎅 SANTA'S VISITS", h = 0.3, color = Color3.fromRGB(255, 220, 100) },
+		{ text = "Walk over gifts to open them!", h = 0.24, color = Color3.new(1, 1, 1), font = Enum.Font.GothamBold },
+	}, 40)
+
+	local pp = Instance.new("ProximityPrompt")
+	pp.ActionText = "Gift odds"
+	pp.ObjectText = "Santa's Surprise Visits"
+	pp.HoldDuration = 0
+	pp.MaxActivationDistance = 14
+	pp.RequiresLineOfSight = false
+	pp.Parent = panel
+	table.insert(conns, pp.Triggered:Connect(function(player)
+		Net.Get("HubEvent"):FireClient(player, "OpenPanel", { panel = "santa" })
+	end))
+end
+
+-- Loot rolling & granting ---------------------------------------------------
+
+local function rarityIndex(rarityObj): number
+	for i, r in ipairs(Config.Rarities) do
+		if r == rarityObj then
+			return i
+		end
+	end
+	return 2
+end
+
+local function rollLoot()
+	local total = 0
+	for _, entry in ipairs(Config.Santa.loot) do
+		total += entry.weight
+	end
+	local r = rng:NextNumber(0, total)
+	for _, entry in ipairs(Config.Santa.loot) do
+		r -= entry.weight
+		if r <= 0 then
+			return entry
+		end
+	end
+	return Config.Santa.loot[1]
+end
+
+local function candidatesFor(poolName: string, player: Player)
+	local out = {}
+	if poolName == "coin" then
+		local now = os.time()
+		for slot, list in pairs(Config.Cosmetics) do
+			for _, item in ipairs(list) do
+				if item.price > 0 and not item.robuxOnly and not item.levelOnly and not item.eventReward and not DataService.Owns(player, slot, item.id) then
+					if not item.event or Config.EventActive(now) then
+						table.insert(out, { slot = slot, item = item })
+					end
+				end
+			end
+		end
+	else
+		for _, ref in ipairs(Config.Santa.exclusiveItems) do
+			if not DataService.Owns(player, ref.slot, ref.id) then
+				local item = Config.GetCosmetic(ref.slot, ref.id)
+				if item then
+					table.insert(out, { slot = ref.slot, item = item })
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Returns label, rarity index (1..5), isBig (for banner/confetti).
+local function grantLoot(player: Player, prize): (string, number, boolean)
+	local p = DataService.Get(player)
+	if prize.kind == "coins" then
+		DataService.AddCoins(player, prize.amount)
+		return prize.label, prize.rarity, false
+	elseif prize.kind == "xp" then
+		DataService.AddXP(player, prize.amount)
+		return prize.label, prize.rarity, false
+	elseif prize.kind == "spins" then
+		p.spins = (p.spins or 0) + prize.amount
+		return prize.label, prize.rarity, true
+	elseif prize.kind == "pool" then
+		local cands = candidatesFor(prize.pool, player)
+		if #cands > 0 then
+			local pick = cands[rng:NextInteger(1, #cands)]
+			DataService.GiveItem(player, pick.slot, pick.item.id)
+			DataService.Equip(player, pick.slot, pick.item.id)
+			if ShopService and ShopService.ShowEquipped then
+				pcall(ShopService.ShowEquipped, player, pick.slot)
+			end
+			local rarIdx = rarityIndex(Config.RarityOf(pick.item))
+			return pick.item.name, rarIdx, true
+		else
+			DataService.AddCoins(player, 300)
+			return "300 Coins (dupe)", 2, false
+		end
+	end
+	DataService.AddCoins(player, 15)
+	return "15 Coins", 1, false
+end
+
+-- Pickups -------------------------------------------------------------------
+
+local function playerInHub(player: Player): Vector3?
+	local char = player.Character
+	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+	if not (rootPart and rootPart:IsA("BasePart")) then
+		return nil
+	end
+	local pos = rootPart.Position
+	-- Must actually be in the hub plaza (not in an arena far away or under map).
+	if pos.Z > 152 or math.abs(pos.X) > 162 or pos.Z < -152 or pos.Y < -10 or pos.Y > 120 then
+		return nil
+	end
+	return pos
+end
+
+local function tryCollect(player: Player, dropId: string)
+	local d = drops[dropId]
+	if not d then
+		return
+	end
+	local pos = playerInHub(player)
+	if not pos then
+		return
+	end
+	local dPos = Vector3.new(d.x, d.y, d.z)
+	local flat = Vector3.new(pos.X - dPos.X, 0, pos.Z - dPos.Z).Magnitude
+	if flat > (d.landed and 6.5 or 9) or math.abs(pos.Y - dPos.Y) > 8 then
+		return
+	end
+	local claimed = visitClaimed[player]
+	if not claimed then
+		claimed = {}
+		visitClaimed[player] = claimed
+	end
+	if claimed[dropId] then
+		return
+	end
+	local count = (visitCount[player] or 0) + 1
+	if count > Config.Santa.maxPerPlayer then
+		local now = os.clock()
+		if not capWarnedAt[player] or now - capWarnedAt[player] > 25 then
+			capWarnedAt[player] = now
+			Net.Get("HubEvent"):FireClient(player, "Toast", { text = "🎅 Huge haul! Let your friends grab some too 😊", kind = "info" })
+		end
+		return
+	end
+	if not DataService.Get(player) then
+		return
+	end
+	claimed[dropId] = true
+	visitCount[player] = count
+
+	local label, rarIdx, big = grantLoot(player, rollLoot())
+	local rarColor = Config.Rarities[rarIdx] and Config.Rarities[rarIdx].color or Color3.new(1, 1, 1)
+	Net.Get("HubEvent"):FireClient(player, "SantaCollected", {
+		id = dropId,
+		label = label,
+		rarity = rarIdx,
+		color = rarColor,
+		big = big,
+		pos = Vector3.new(d.x, d.y + 2, d.z),
+	})
+	DataService.Push(player)
+end
+
+-- Present models with parachutes --------------------------------------------
+
+local function spawnDrop(dropId: string, spot: Vector3)
+	local boxColor = BOX_COLORS[rng:NextInteger(1, #BOX_COLORS)]
+	local ribbon = rng:NextNumber() < 0.5 and GOLD or SNOW
+	local model, box = makeGiftModel(dropsRoot, 1.05, boxColor, ribbon)
+	model.Name = dropId
+
+	local chute = Instance.new("Model")
+	chute.Name = "Chute"
+	chute.Parent = model
+	local canopyCol = ({ Color3.fromRGB(225, 45, 60), Color3.fromRGB(255, 255, 255), Color3.fromRGB(40, 170, 95) })[rng:NextInteger(1, 3)]
+	part({ Shape = Enum.PartType.Ball, Size = Vector3.new(7.4, 3.4, 7.4), CFrame = CFrame.new(0, 8.4, 0), Color = canopyCol }, chute)
+	part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 7.0, 7.0), CFrame = CFrame.new(0, 7.2, 0) * UP_CYL, Color = SNOW }, chute)
+	for i = 0, 3 do
+		local a = (i / 4) * math.pi * 2 + math.pi / 4
+		local ox, oz = math.cos(a) * 2.6, math.sin(a) * 2.6
+		part({
+			Size = Vector3.new(0.1, 5.4, 0.1),
+			CFrame = CFrame.new(ox * 0.6, 4.7, oz * 0.6) * CFrame.Angles(oz * 0.06, 0, -ox * 0.06),
+			Color = Color3.fromRGB(240, 240, 240),
+		}, chute)
+	end
+
+	light(box, boxColor, 12, 1.4)
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Rate = 7
+	sparkle.Speed = NumberRange.new(1, 2.5)
+	sparkle.Lifetime = NumberRange.new(0.8, 1.4)
+	sparkle.Size = NumberSequence.new(0.45, 0)
+	sparkle.LightEmission = 0.8
+	sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 240, 180))
+	sparkle.Parent = box
+
+	local x = spot.X + rng:NextNumber(-1.5, 1.5)
+	local z = spot.Z + rng:NextNumber(-1.5, 1.5)
+	local startY = 38
+	model:PivotTo(CFrame.new(x, startY, z))
+	drops[dropId] = {
+		id = dropId,
+		model = model,
+		chute = chute,
+		x = x,
+		z = z,
+		y = startY,
+		groundY = 1.4,
+		landed = false,
+		phase = rng:NextNumber(0, math.pi * 2),
+		expireAt = nil,
+	}
+end
+
+local function landDrop(d, now: number)
+	if not d.landed then
+		d.landed = true
+		d.y = d.groundY
+		if d.chute and d.chute.Parent then
+			d.chute:Destroy()
+		end
+		local departClock = visitEndClock + 6
+		d.expireAt = math.min(now + Config.Santa.giftLifetime, departClock + Config.Santa.lingerAfter)
+		if d.model.Parent then
+			d.model:PivotTo(CFrame.new(d.x, d.y, d.z) * CFrame.Angles(0, d.phase, 0))
+		end
+	end
+end
+
+local function destroyDrop(dropId: string)
+	local d = drops[dropId]
+	if d then
+		if d.model and d.model.Parent then
+			d.model:Destroy()
+		end
+		drops[dropId] = nil
+	end
+end
+
+local function clearAllDrops()
+	for id in pairs(drops) do
+		destroyDrop(id)
+	end
+end
+
+-- Schedule + sleigh animation -----------------------------------------------
+
+local function statusPayload()
+	local now = os.clock()
+	if phase == "here" then
+		return { phase = "here", nextIn = math.max(0, nextVisitClock - now), endsIn = math.max(0, visitEndClock - now) }
+	end
+	return { phase = phase == "warn" and "warn" or "waiting", nextIn = math.max(0, nextVisitClock - now), endsIn = 0 }
+end
+
+local function broadcastStatus()
+	if isActive() then
+		Net.Get("HubEvent"):FireAllClients("SantaStatus", statusPayload())
+	else
+		Net.Get("HubEvent"):FireAllClients("SantaStatus", { phase = "off", nextIn = 0, endsIn = 0 })
+	end
+end
+
+local handlers = {}
+function handlers.GetSantaStatus(_player: Player)
+	if isActive() then
+		local p = statusPayload()
+		p.interval = Config.Santa.interval
+		return { ok = true, status = p }
+	end
+	return { ok = true, status = { phase = "off", nextIn = 0, endsIn = 0, interval = Config.Santa.interval } }
+end
+
+local function updateBoardLabel()
+	if not boardStatusLabel or not boardStatusLabel.Parent then
+		return
+	end
+	local txt: string
+	local col: Color3
+	if not isActive() then
+		txt = "Winter event finished"
+		col = Color3.fromRGB(200, 200, 210)
+	elseif phase == "here" then
+		txt = "🎅 SANTA IS HERE NOW!"
+		col = Color3.fromRGB(110, 255, 150)
+	else
+		local secs = math.max(0, math.ceil(nextVisitClock - os.clock()))
+		txt = ("Next visit in %d:%02d"):format(secs // 60, secs % 60)
+		col = (secs <= Config.Santa.warnBefore) and Color3.fromRGB(255, 215, 110) or Color3.new(1, 1, 1)
+	end
+	-- Only write when changed so TextScaled doesn't re-layout 5x a second.
+	if txt ~= boardLastText then
+		boardStatusLabel.Text = txt
+		boardLastText = txt
+	end
+	if col ~= boardLastColor then
+		boardStatusLabel.TextColor3 = col
+		boardLastColor = col
+	end
+end
+
+local function runVisit(seq: number)
+	local cfg = Config.Santa
+	local now = os.clock()
+	local startClock = now
+	phase = "here"
+	visitEndClock = now + cfg.duration
+	local departClock = visitEndClock + 6
+	nextVisitClock = startClock + cfg.interval -- exact 5-minute start-to-start cadence
+
+	Net.Get("HubEvent"):FireAllClients("SantaArrive", { duration = cfg.duration })
+	broadcastStatus()
+
+	local sleigh, armPart, handPart, cuffPart = buildSleigh()
+	sleigh.Parent = root
+	local shoulderLocal = Vector3.new(2.25, 6.1, 1.3)
+	soundAt(PLAZA_CENTRE + Vector3.new(0, 40, 0), "rbxasset://sounds/victory.wav", 0.8)
+
+	-- Shuffled bag of clear drop spots so presents spread evenly across the hub.
+	local bag = {}
+	local bagIdx = 0
+	local function nextSpot(): Vector3
+		if bagIdx >= #bag then
+			bag = table.clone(cfg.dropSpots)
+			for i = #bag, 2, -1 do
+				local j = rng:NextInteger(1, i)
+				bag[i], bag[j] = bag[j], bag[i]
+			end
+			bagIdx = 0
+		end
+		bagIdx += 1
+		return bag[bagIdx]
+	end
+
+	-- Volleys: cfg.dropCount presents dropped in 9 bursts of 6.
+	local waves = 9
+	local perWave = math.max(1, math.floor(cfg.dropCount / waves))
+	local waveTimes = {}
+	for w = 1, waves do
+		table.insert(waveTimes, 5 + (w - 1) * (cfg.dropWindow - 5) / (waves - 1))
+	end
+	local nextWave = 1
+	local droppedCount = 0
+	local armTossUntil = 0
+	local theta = math.rad(115)
+
+	local function sleighPose(at: number): CFrame
+		local uIn = math.clamp(at / 5, 0, 1)
+		uIn = uIn * uIn * (3 - 2 * uIn)
+		local outT = math.clamp((at - (cfg.duration)) / 6, 0, 1)
+		outT = outT * outT
+		local r = 190 + (52 - 190) * uIn
+		local y = 135 + (44 - 135) * uIn
+		if outT > 0 then
+			r = r + (210 - r) * outT
+			y = y + (155 - y) * outT
+		end
+		local th = theta + at * 0.34
+		local pos = Vector3.new(math.sin(th) * r, y, PLAZA_CENTRE.Z - math.cos(th) * r) + Vector3.new(PLAZA_CENTRE.X, 0, 0)
+		local tangent = Vector3.new(math.cos(th), 0, math.sin(th))
+		local bob = math.sin(at * 2.4) * 0.7
+		local p = pos + Vector3.new(0, bob, 0)
+		return CFrame.lookAt(p, p + tangent * 10) * CFrame.Angles(0, 0, math.rad(7))
+	end
+
+	while os.clock() < departClock do
+		if not sleigh.Parent or not root.Parent then
+			break
+		end
+		local stepNow = os.clock()
+		local elapsed = stepNow - startClock
+		local cf = sleighPose(elapsed)
+		sleigh:PivotTo(cf)
+
+		-- Santa's right arm toss swing.
+		local swing = 0
+		if stepNow < armTossUntil then
+			local u = 1 - (armTossUntil - stepNow) / 0.9
+			swing = math.sin(u * math.pi) * 75
+		end
+		local shoulderWorld = (cf * CFrame.new(shoulderLocal)).Position
+		local hinge = CFrame.new(shoulderWorld) * CFrame.Angles(math.rad(-swing), 0, 0)
+		armPart.CFrame = hinge * CFrame.new(0, -1.3, -0.35) * CFrame.Angles(math.rad(-22), 0, 0)
+		handPart.CFrame = hinge * CFrame.new(0, -2.7, -0.85)
+		cuffPart.CFrame = hinge * CFrame.new(0, -2.4, -0.75) * CFrame.Angles(math.rad(-22), 0, 0)
+
+		if nextWave <= #waveTimes and elapsed >= waveTimes[nextWave] and elapsed < cfg.duration then
+			nextWave += 1
+			armTossUntil = stepNow + 0.9
+			local n = math.min(perWave, cfg.dropCount - droppedCount)
+			for _ = 1, n do
+				droppedCount += 1
+				spawnDrop(("v%d_%d"):format(seq, droppedCount), nextSpot())
+			end
+			soundAt(cf.Position, "rbxasset://sounds/swoosh.wav", 0.6)
+		end
+		task.wait(1 / 30)
+	end
+
+	-- Move falling presents down on parachutes (runs for any still in flight).
+	if sleigh.Parent then
+		sleigh:Destroy()
+	end
+	local flyFinish = os.clock()
+	for id, d in pairs(drops) do
+		if not d.landed and id:sub(1, #("v" .. seq .. "_")) == ("v" .. seq .. "_") then
+			landDrop(d, flyFinish)
+		end
+	end
+	visitRunning = false
+	phase = "waiting"
+	broadcastStatus()
+end
+
+-- Background loop also animates parachutes so they never freeze even if runVisit exits.
+local function stepFalling(dt: number, now: number)
+	for id, d in pairs(drops) do
+		if not d.landed then
+			if not d.model.Parent then
+				drops[id] = nil
+			else
+				d.y = math.max(d.groundY, d.y - 12 * dt)
+				d.model:PivotTo(CFrame.new(d.x, d.y, d.z) * CFrame.Angles(0, now * 1.8 + d.phase, 0))
+				if d.y <= d.groundY + 0.05 then
+					landDrop(d, now)
+				end
+			end
+		end
+	end
+end
+
+local function watchPlayers()
+	table.insert(conns, Players.PlayerRemoving:Connect(function(player)
+		visitClaimed[player] = nil
+		visitCount[player] = nil
+		capWarnedAt[player] = nil
+	end))
+	table.insert(conns, Players.PlayerAdded:Connect(function(player)
+		task.delay(4, function()
+			if player.Parent and isActive() then
+				Net.Get("HubEvent"):FireClient(player, "SantaStatus", statusPayload())
+			end
+		end)
+	end))
+end
+
+function SantaWorld.Init(dataService, shopService)
+	if running then
+		return handlers
+	end
+	running = true
+	DataService = dataService
+	ShopService = shopService
+
+	local hub = workspace:WaitForChild("Hub", 20)
+	if not hub then
+		hub = Instance.new("Folder")
+		hub.Name = "Hub"
+		hub.Parent = workspace
+	end
+	root = Instance.new("Folder")
+	root.Name = "Santa"
+	root.Parent = hub
+	dropsRoot = Instance.new("Folder")
+	dropsRoot.Name = "SantaDrops"
+	dropsRoot.Parent = hub
+
+	if isActive() then
+		buildBoard()
+	end
+	watchPlayers()
+	nextVisitClock = os.clock() + Config.Santa.firstDelay
+
+	task.spawn(function()
+		local lastTick = os.clock()
+		while running and root.Parent do
+			task.wait(0.2)
+			local now = os.clock()
+			local dt = math.min(0.5, math.max(0.001, now - lastTick))
+			lastTick = now
+
+			local ok, err = pcall(function()
+				stepFalling(dt, now)
+
+				if not isActive() then
+					if phase ~= "off" then
+						phase = "off"
+						clearAllDrops()
+						for _, ch in ipairs(root:GetChildren()) do
+							if ch.Name == "SantaSleigh" then
+								ch:Destroy()
+							end
+						end
+						broadcastStatus()
+						updateBoardLabel()
+					end
+					return
+				end
+
+				if phase == "off" then
+					if not root:FindFirstChild("SantaBoard") then
+						buildBoard()
+					end
+					phase = "waiting"
+					nextVisitClock = now + Config.Santa.firstDelay
+					warnedCycle = false
+					return
+				end
+
+				-- Expire landed presents.
+				for id, d in pairs(drops) do
+					if d.landed and d.expireAt and now >= d.expireAt then
+						destroyDrop(id)
+					end
+				end
+
+				-- Per-player collection proximity sweep.
+				for _, player in ipairs(Players:GetPlayers()) do
+					local count = visitCount[player] or 0
+					if count < Config.Santa.maxPerPlayer then
+						local pos = playerInHub(player)
+						if pos and DataService.Get(player) then
+							for id, d in pairs(drops) do
+								if d.landed and (not d.expireAt or now < d.expireAt) then
+									local flat = Vector3.new(pos.X - d.x, 0, pos.Z - d.z).Magnitude
+									if flat <= 6.2 and math.abs(pos.Y - d.y) <= 7.5 then
+										tryCollect(player, id)
+									end
+								end
+							end
+						end
+					end
+				end
+
+				if not visitRunning then
+					local nextIn = nextVisitClock - now
+					if nextIn <= Config.Santa.warnBefore and not warnedCycle then
+						warnedCycle = true
+						phase = "warn"
+						Net.Get("HubEvent"):FireAllClients("SantaWarn", { seconds = math.max(1, math.ceil(nextIn)) })
+					elseif now >= nextVisitClock then
+						visitRunning = true
+						visitSeq += 1
+						visitClaimed = {}
+						visitCount = {}
+						local seq = visitSeq
+						task.spawn(function()
+							local okRun, runErr = pcall(runVisit, seq)
+							if not okRun then
+								warn("[SantaWorld] visit error:", runErr)
+							end
+							-- Safety recovery if a visit loop was interrupted by an error.
+							visitRunning = false
+							phase = "waiting"
+							warnedCycle = false
+							if nextVisitClock <= os.clock() then
+								nextVisitClock = os.clock() + Config.Santa.interval
+							end
+							broadcastStatus()
+						end)
+					end
+				end
+				updateBoardLabel()
+			end)
+			if not ok then
+				warn("[SantaWorld] tick error:", err)
+			end
+
+			statusAccum += dt
+			if statusAccum >= 2 then
+				statusAccum = 0
+				if isActive() then
+					broadcastStatus()
+				end
+			end
+		end
+	end)
+	return handlers
+end
+
+return SantaWorld
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">ShopService</string><ProtectedString name="Source"><![CDATA[-- Monetization + economy endpoints:
 --   Robux: game passes (PromptGamePassPurchaseFinished) and developer products
 --   (ProcessReceipt, idempotent via a receipts DataStore).
 --   Coins: cosmetic shop buy/equip, daily streak reward, lucky spin wheel.
@@ -23399,7 +26248,7 @@ function ShopService.Init(dataService)
 end
 
 return ShopService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">WinterWorld</string><ProtectedString name="Source"><![CDATA[-- Winter event dressing for the hub plus the daily gift hunt pickups.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">WinterWorld</string><ProtectedString name="Source"><![CDATA[-- Winter event dressing for the hub plus the daily gift hunt pickups.
 -- Runs after HubWorld.Build and only while Config.EventActive. Every gift is
 -- shared by the whole server but collected per player: the server remembers
 -- who found what (ProgressService.CollectHuntGift) and each client hides its
@@ -23743,7 +26592,7 @@ function WinterWorld.Init(collectGift: (Player, string) -> ())
 end
 
 return WinterWorld
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000039"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000038"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000029"><Properties><string name="Name">ClientMain</string><ProtectedString name="Source"><![CDATA[-- Client bootstrap: hub HUD + menus, queue bar, results screen, and routing
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX0000003E"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX0000003D"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX0000002C"><Properties><string name="Name">ClientMain</string><ProtectedString name="Source"><![CDATA[-- Client bootstrap: hub HUD + menus, queue bar, results screen, and routing
 -- of match events to the per-game client modules in ./Games.
 
 local Players = game:GetService("Players")
@@ -23764,6 +26613,7 @@ local HubFolder = script.Parent:WaitForChild("Hub")
 local Rewards = require(HubFolder:WaitForChild("Rewards"))
 local Flow = require(HubFolder:WaitForChild("Flow"))
 local Seasonal = require(HubFolder:WaitForChild("Seasonal"))
+local Santa = require(HubFolder:WaitForChild("Santa"))
 -- same neon rule as the server, for parts the game clients build locally
 require(Shared:WaitForChild("Style")).TameNeon(workspace)
 
@@ -24621,6 +27471,19 @@ do
 	end, { LayoutOrder = 20, Size = UDim2.fromOffset(240, 54), TextSize = 24 })
 end
 
+-- Santa's surprise visits: countdown pill + odds/info modal ("santa").
+Santa.Init({
+	hud = hud,
+	UI = UI,
+	colors = C,
+	makeModal = makeModal,
+	openPanel = function(name)
+		openPanel(name)
+	end,
+	join = join,
+	request = request,
+})
+
 -- ---------------------------------------------------------------- VIP shortcut
 local function promptVIP()
 	local pass = Monetization.Passes.VIP
@@ -24920,6 +27783,8 @@ HubEvent.OnClientEvent:Connect(function(msg, payload)
 		UI.Banner(payload.text, C.Gold, 2.5)
 		UI.Confetti(150)
 		UI.Sound("win")
+	elseif msg == "SantaStatus" or msg == "SantaWarn" or msg == "SantaArrive" or msg == "SantaCollected" then
+		Santa.OnEvent(msg, payload)
 	elseif msg == "MatchStart" then
 		startMatch(payload)
 	elseif msg == "MatchEnd" then
@@ -25036,7 +27901,7 @@ task.spawn(function()
 		UI.Banner("WELCOME BACK!", C.Gold, 2)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX00000033"><Properties><string name="Name">Games</string></Properties><Item class="ModuleScript" referent="RBX0000002A"><Properties><string name="Name">ChessClient</string><ProtectedString name="Source"><![CDATA[-- Giant Chess (client): smooth camera, 3D click-to-move with glowing targets,
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX00000037"><Properties><string name="Name">Games</string></Properties><Item class="ModuleScript" referent="RBX0000002D"><Properties><string name="Name">ChessClient</string><ProtectedString name="Source"><![CDATA[-- Giant Chess (client): smooth camera, 3D click-to-move with glowing targets,
 -- clocks, SAN move list, captured pieces, promotion picker, resign / draw.
 -- Legal moves are computed locally with the shared ChessRules for instant feedback;
 -- the server stays authoritative and re-validates everything.
@@ -25863,7 +28728,7 @@ function C.Stop()
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002B"><Properties><string name="Name">ColorCrashClient</string><ProtectedString name="Source"><![CDATA[-- Color Crash (client): over-the-shoulder camera, fanned hand, pickers, timer ring.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002E"><Properties><string name="Name">ColorCrashClient</string><ProtectedString name="Source"><![CDATA[-- Color Crash (client): over-the-shoulder camera, fanned hand, pickers, timer ring.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26616,7 +29481,7 @@ function C.Stop()
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002C"><Properties><string name="Name">DeadEyeClient</string><ProtectedString name="Source"><![CDATA[-- Deadeye Shootout (client): over-shoulder camera, aiming, HUD, juice.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002F"><Properties><string name="Name">DeadEyeClient</string><ProtectedString name="Source"><![CDATA[-- Deadeye Shootout (client): over-shoulder camera, aiming, HUD, juice.
 -- The server owns HP / ammo / hits; this module predicts only cosmetic stuff
 -- (muzzle flash, recoil, local ammo tick) and renders what the server says.
 
@@ -28239,7 +31104,7 @@ function C.Stop()
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002D"><Properties><string name="Name">HideGardenClient</string><ProtectedString name="Source"><![CDATA[-- Hide & Seek Garden — client module.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000030"><Properties><string name="Name">HideGardenClient</string><ProtectedString name="Source"><![CDATA[-- Hide & Seek Garden — client module.
 -- HUD (timer, role, hider chips), hider prop picker / stamina / freeze / ping,
 -- seeker blindfold, click-to-tag, client-only flashlight cone, ping blips.
 
@@ -29159,7 +32024,7 @@ function C.Stop()
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002E"><Properties><string name="Name">LudoClient</string><ProtectedString name="Source"><![CDATA[-- Dash Home — client module: HUD, overhead camera, roll / pawn buttons, timer.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000031"><Properties><string name="Name">LudoClient</string><ProtectedString name="Source"><![CDATA[-- Dash Home — client module: HUD, overhead camera, roll / pawn buttons, timer.
 -- Pawns can also be clicked/tapped directly in 3D (ClickDetectors live on the server).
 
 local Players = game:GetService("Players")
@@ -29643,7 +32508,7 @@ function C.Stop()
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000002F"><Properties><string name="Name">ManorClient</string><ProtectedString name="Source"><![CDATA[-- Mystery at Mallow Manor — client module (game id "manor").
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000032"><Properties><string name="Name">ManorClient</string><ProtectedString name="Source"><![CDATA[-- Mystery at Mallow Manor — client module (game id "manor").
 -- Walk-around client: free camera, your avatar roams the manor. This module
 -- adds the HUD (whose turn, where everyone is), an auto-updating detective
 -- notebook (your hand, cards shown to you, whispers, ruled-outs), and the
@@ -31427,7 +34292,735 @@ function C.Stop()
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000030"><Properties><string name="Name">RealtyClient</string><ProtectedString name="Source"><![CDATA[-- Realty Rumble — client module: HUD, action buttons, property cards, card
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000033"><Properties><string name="Name">PresentHeistClient</string><ProtectedString name="Source"><![CDATA[-- Present Heist — client module.
+-- HUD (timer/phase, live banked leaderboard, sack meter, home pointer), STEAL/RAID
+-- and DASH buttons + E / Q hotkeys, intro camera sweep, and 3D/floating feedback.
+-- Server is authoritative for every score, pickup, steal and cooldown.
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local R = require(Shared:WaitForChild("Rules"):WaitForChild("PresentHeistRules"))
+
+local C = {}
+local S = nil -- active session
+
+local C3 = Color3.fromRGB
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function flatDist(a: Vector3, b: Vector3): number
+	return (flat(a) - flat(b)).Magnitude
+end
+
+local function seatName(s, seat: any): string
+	local sd = type(seat) == "number" and s.ctx.seats[seat]
+	return sd and sd.name or "Someone"
+end
+
+local function seatColor(s, seat: any): Color3
+	local sd = type(seat) == "number" and s.ctx.seats[seat]
+	return sd and sd.color or s.UI.Colors.PanelLight
+end
+
+local function localRoot(): BasePart?
+	local ch = Players.LocalPlayer.Character
+	local r = ch and ch:FindFirstChild("HumanoidRootPart")
+	if r and r:IsA("BasePart") then
+		return r
+	end
+	return nil
+end
+
+local function restoreCam()
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam.CameraType = Enum.CameraType.Custom
+		local ch = Players.LocalPlayer.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		if hum then
+			cam.CameraSubject = hum
+			hum.CameraOffset = Vector3.zero
+		end
+	end
+end
+
+-- Root part of a seat's character or bot rig (for client-only hints / popups).
+local function rootOfSeat(s, seat: number): BasePart?
+	if seat == s.seat then
+		return localRoot()
+	end
+	local info = s.ctx.seats[seat]
+	if not info then
+		return nil
+	end
+	if not info.isBot and (info.userId or 0) > 0 then
+		local p = Players:GetPlayerByUserId(info.userId)
+		local ch = p and p.Character
+		local r = ch and ch:FindFirstChild("HumanoidRootPart")
+		if r and r:IsA("BasePart") then
+			return r
+		end
+	end
+	-- Bot rig (also used for a leaver's seat, whose ctx.seats isBot stays false).
+	local rigs = s.ctx.folder and s.ctx.folder:FindFirstChild("Rigs")
+	local m = rigs and rigs:FindFirstChild("HeistBot_" .. seat)
+	if not m then
+		m = s.ctx.folder and s.ctx.folder:FindFirstChild("HeistBot_" .. seat, true)
+	end
+	local r = m and m:FindFirstChild("HumanoidRootPart")
+	if r and r:IsA("BasePart") then
+		return r
+	end
+	return nil
+end
+
+local function markerAt(s, pos: Vector3, text: string, color: Color3, dur: number)
+	if s.stopped or typeof(pos) ~= "Vector3" then
+		return
+	end
+	local att = Instance.new("Attachment")
+	att.Parent = workspace.Terrain
+	att.WorldPosition = pos
+	table.insert(s.markers, att)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(200, 44)
+	bb.AlwaysOnTop = true
+	bb.LightInfluence = 0
+	bb.MaxDistance = 220
+	bb.StudsOffset = Vector3.new(0, 2, 0)
+	bb.Parent = att
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.fromScale(1, 1)
+	l.Text = text
+	l.TextScaled = true
+	l.Font = s.UI.Font
+	l.TextColor3 = color
+	l.TextStrokeTransparency = 0.15
+	l.Parent = bb
+	TweenService:Create(bb, TweenInfo.new(dur or 1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 9, 0) }):Play()
+	task.delay((dur or 1.4) * 0.6, function()
+		if l.Parent then
+			TweenService:Create(l, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
+	task.delay((dur or 1.4) + 0.2, function()
+		if att.Parent then
+			att:Destroy()
+		end
+	end)
+end
+
+local TIPS = {
+	"Tip: Gold presents with light beams are worth 3 gifts!",
+	"Tip: Big sacks get robbed — bank often at YOUR sleigh!",
+	"Tip: Press E (or STEAL) near a rival to snatch their gifts!",
+	"Tip: Sneak into a rival's sleigh ring and press RAID to steal banked loot!",
+	"Tip: Press Q (or DASH) to burst away with your haul!",
+	"Tip: Follow your sleigh's colored light beam to find home fast!",
+}
+
+-- Contextual STEAL / RAID button state (purely a hint; server validates).
+local function actionContext(s)
+	local now = os.clock()
+	local r = localRoot()
+	local myPos = r and r.Position
+	if not myPos or s.phase ~= "play" or s.over then
+		return { kind = "none", label = "🤏 STEAL (E)", color = s.UI.Colors.PanelLight, target = nil }
+	end
+	-- 1. Inside a rival's sleigh ring that has banked presents?
+	local raidTarget, raidDist = nil, math.huge
+	for j = 1, #s.ctx.seats do
+		if j ~= s.seat and s.stashPos[j] and (s.banked[j] or 0) >= 1 then
+			local d = flatDist(myPos, s.stashPos[j])
+			if d <= R.BANK_RADIUS + 1 and d < raidDist then
+				raidTarget, raidDist = j, d
+			end
+		end
+	end
+	local raidCd = math.max(0, (s.raidReadyAt or 0) - now)
+	if raidTarget and raidCd <= 0 then
+		local myCarried = s.carried[s.seat] or 0
+		if myCarried >= s.carryCap then
+			return { kind = "full", label = "🎒 SACK FULL — BANK!", color = s.UI.Colors.Orange, target = nil }
+		end
+		return {
+			kind = "stash",
+			label = "🏴‍☠️ RAID SLEIGH (E)",
+			color = s.UI.Colors.Orange,
+			target = raidTarget,
+			amount = math.min(s.banked[raidTarget] or 0, R.STASH_RAID_AMOUNT),
+		}
+	end
+
+	-- 2. Nearby rival carrying presents?
+	local bestSeat, bestD = nil, R.STEAL_RANGE
+	for j = 1, #s.ctx.seats do
+		if j ~= s.seat and (s.carried[j] or 0) > 0 then
+			local rt = rootOfSeat(s, j)
+			if rt then
+				local d = flatDist(myPos, rt.Position)
+				if d <= bestD then
+					bestD, bestSeat = d, j
+				end
+			end
+		end
+	end
+	if bestSeat then
+		local perSteal = s.finalHeist and R.FINAL_STEAL_AMOUNT or R.STEAL_AMOUNT
+		local amt = math.min(s.carried[bestSeat] or 0, perSteal)
+		local myCarried = s.carried[s.seat] or 0
+		if myCarried >= s.carryCap then
+			return { kind = "full", label = "🎒 SACK FULL — BANK!", color = s.UI.Colors.Orange, target = nil }
+		end
+		return { kind = "steal", label = ("🤏 STEAL %d (E)"):format(amt), color = s.UI.Colors.Green, target = bestSeat, amount = amt }
+	end
+
+	if raidTarget and raidCd > 0 then
+		return { kind = "cooldown", label = ("⏳ RAID %ds"):format(math.ceil(raidCd)), color = s.UI.Colors.PanelLight, target = nil }
+	end
+	return { kind = "none", label = "🤏 STEAL (E)", color = s.UI.Colors.PanelLight, target = nil }
+end
+
+local function doSteal(s)
+	if s.stopped or s.over or s.phase ~= "play" then
+		return
+	end
+	local ctxInfo = actionContext(s)
+	if ctxInfo.kind == "full" then
+		local now = os.clock()
+		if now - (s.lastFullToast or 0) > 2 then
+			s.lastFullToast = now
+			s.UI.Toast("🎒 Sack is full! Run to YOUR sleigh ring to bank your presents.", s.UI.Colors.Orange, 2)
+		end
+		return
+	end
+	if ctxInfo.kind == "cooldown" then
+		return
+	end
+	s.UI.Pop(s.stealBtn, 1.1)
+	if ctxInfo.target then
+		s.ctx.send("steal", { target = ctxInfo.target })
+	else
+		s.ctx.send("steal")
+	end
+end
+
+local function doDash(s)
+	if s.stopped or s.over or s.phase ~= "play" then
+		return
+	end
+	if os.clock() < (s.dashReadyAt or 0) then
+		return
+	end
+	s.ctx.send("dash")
+end
+
+local function refreshScoreboard(s)
+	if not s.rows then
+		return
+	end
+	local order = {}
+	for i = 1, #s.ctx.seats do
+		table.insert(order, i)
+	end
+	table.sort(order, function(x, y)
+		local bx, by = s.banked[x] or 0, s.banked[y] or 0
+		if bx ~= by then
+			return bx > by
+		end
+		return x < y
+	end)
+	for rank, seat in ipairs(order) do
+		local row = s.rows[seat]
+		if row then
+			row.frame.LayoutOrder = rank
+			local crown = seat == s.leader and "👑 " or ""
+			row.name.Text = ("%d  %s%s"):format(rank, crown, seatName(s, seat))
+			row.name.TextColor3 = seat == s.seat and C3(255, 230, 120) or seatColor(s, seat):Lerp(Color3.new(1, 1, 1), 0.4)
+			row.score.Text = ("🎒%d  🏠%d"):format(s.carried[seat] or 0, s.banked[seat] or 0)
+			row.frame.BackgroundTransparency = seat == s.seat and 0.15 or 0.55
+		end
+	end
+end
+
+local function updateButtons(s, now: number)
+	local left = math.max(0, s.endsAt - now)
+	if s.phase == "play" or s.phase == "intro" then
+		s.timerLabel.Text = R.FormatTime(left)
+	end
+	if s.phase == "play" and left <= 10 then
+		s.timerLabel.TextColor3 = s.UI.Colors.Red
+	elseif s.finalHeist then
+		s.timerLabel.TextColor3 = C3(255, 150, 70)
+	else
+		s.timerLabel.TextColor3 = s.UI.Colors.Text
+	end
+
+	local ctxInfo = actionContext(s)
+	s.stealBtn.Text = ctxInfo.label
+	s.stealBtn.BackgroundColor3 = ctxInfo.color
+
+	local dashLeft = math.max(0, (s.dashReadyAt or 0) - now)
+	if dashLeft > 0.05 and s.phase == "play" then
+		s.dashBtn.Text = ("💨 DASH %ds"):format(math.ceil(dashLeft))
+		s.dashBtn.BackgroundColor3 = s.UI.Colors.PanelLight
+	else
+		s.dashBtn.Text = "💨 DASH (Q)"
+		s.dashBtn.BackgroundColor3 = s.UI.Colors.Blue
+	end
+end
+
+local function buildUI(s)
+	local UI = s.UI
+	local gui = UI.Screen("PresentHeistUI", 10)
+	s.gui = gui
+
+	-- Red hit flash (non-interactive so clicks pass straight through).
+	local flash = Instance.new("Frame")
+	flash.Name = "Flash"
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BackgroundColor3 = C3(255, 50, 60)
+	flash.BackgroundTransparency = 1
+	flash.BorderSizePixel = 0
+	flash.Active = false
+	flash.ZIndex = 20
+	flash.Parent = gui
+	s.flash = flash
+
+	-- Top timer panel.
+	local top = UI.Panel(gui, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.fromOffset(300, 88),
+		BackgroundColor3 = C3(24, 54, 46),
+	})
+	s.phaseLabel = UI.Label(top, "GET READY", 18, { Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 24), TextColor3 = C3(150, 240, 195) })
+	s.timerLabel = UI.Label(top, R.FormatTime(R.PLAY_TIME), 40, { Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 42) })
+	s.subLabel = UI.Label(top, "Most banked presents wins", 14, { Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 20), Font = UI.BodyFont, TextColor3 = UI.Colors.Muted })
+
+	-- Live scoreboard (top right; rows sorted via LayoutOrder, never rebuilt).
+	local n = #s.ctx.seats
+	local board = UI.Panel(gui, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 10),
+		Size = UDim2.fromOffset(252, 42 + n * 28 + 8),
+		BackgroundColor3 = C3(24, 34, 42),
+	})
+	UI.Label(board, "🏆 PRESENT HEIST SCORES", 17, { Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 26), TextColor3 = UI.Colors.Gold })
+	local list = Instance.new("Frame")
+	list.Position = UDim2.fromOffset(8, 36)
+	list.Size = UDim2.new(1, -16, 1, -42)
+	list.BackgroundTransparency = 1
+	list.Parent = board
+	local lay = UI.List(list, 4)
+	lay.SortOrder = Enum.SortOrder.LayoutOrder
+
+	s.rows = {}
+	for i = 1, n do
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, 0, 0, 24)
+		row.BackgroundColor3 = C3(14, 22, 30)
+		row.BackgroundTransparency = 0.4
+		row.LayoutOrder = i
+		row.Parent = list
+		UI.Corner(row, 6)
+		local nameL = UI.Label(row, tostring(i) .. "  " .. seatName(s, i), 14, {
+			Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -104, 1, 0),
+			TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false,
+		})
+		local scoreL = UI.Label(row, "🎒0  🏠0", 14, {
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 0), Size = UDim2.fromOffset(100, 24),
+			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UI.Colors.Gold,
+		})
+		s.rows[i] = { frame = row, name = nameL, score = scoreL }
+	end
+
+	-- Sack & home panel (bottom-left).
+	local sackBox = UI.Panel(gui, {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -16),
+		Size = UDim2.fromOffset(300, 128),
+		BackgroundColor3 = C3(24, 34, 46),
+	})
+	s.sackLabel = UI.Label(sackBox, ("🎒 Sack: 0 / %d"):format(s.carryCap), 20, { Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 28), TextXAlignment = Enum.TextXAlignment.Left })
+	local barBack = Instance.new("Frame")
+	barBack.Position = UDim2.fromOffset(14, 38)
+	barBack.Size = UDim2.new(1, -28, 0, 16)
+	barBack.BackgroundColor3 = UI.Colors.Dark
+	barBack.BorderSizePixel = 0
+	barBack.Parent = sackBox
+	UI.Corner(barBack, 8)
+	local barFill = Instance.new("Frame")
+	barFill.Size = UDim2.fromScale(0, 1)
+	barFill.BackgroundColor3 = UI.Colors.Green
+	barFill.BorderSizePixel = 0
+	barFill.Parent = barBack
+	UI.Corner(barFill, 8)
+	s.barFill = barFill
+	s.bankLabel = UI.Label(sackBox, "🏠 Banked: 0", 26, { Position = UDim2.fromOffset(14, 58), Size = UDim2.new(1, -28, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Colors.Gold })
+
+	-- Home pointer: pure Frame arrow (no font glyph issues) + distance label.
+	local arrowHold = Instance.new("Frame")
+	arrowHold.Position = UDim2.fromOffset(16, 98)
+	arrowHold.Size = UDim2.fromOffset(26, 26)
+	arrowHold.BackgroundTransparency = 1
+	arrowHold.Parent = sackBox
+	local shaft = Instance.new("Frame")
+	shaft.AnchorPoint = Vector2.new(0.5, 0.5)
+	shaft.Position = UDim2.new(0.5, 0, 0.5, 2)
+	shaft.Size = UDim2.fromOffset(5, 20)
+	shaft.BackgroundColor3 = UI.Colors.Gold
+	shaft.BorderSizePixel = 0
+	shaft.Parent = arrowHold
+	for _, rot in ipairs({ -45, 45 }) do
+		local bar = Instance.new("Frame")
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.new(0.5, 0, 0, 7)
+		bar.Size = UDim2.fromOffset(5, 13)
+		bar.Rotation = rot
+		bar.BackgroundColor3 = UI.Colors.Gold
+		bar.BorderSizePixel = 0
+		bar.Parent = arrowHold
+	end
+	s.homeArrow = arrowHold
+	s.homeLabel = UI.Label(sackBox, "Follow your color beam to your sleigh", 14, { Position = UDim2.fromOffset(48, 98), Size = UDim2.new(1, -60, 0, 26), Font = UI.BodyFont, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Colors.Muted })
+
+	-- Action buttons (bottom-right, thumb friendly).
+	s.stealBtn = UI.Button(gui, "🤏 STEAL (E)", UI.Colors.PanelLight, function()
+		doSteal(s)
+	end, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -96), Size = UDim2.fromOffset(224, 76), TextSize = 23 })
+	s.dashBtn = UI.Button(gui, "💨 DASH (Q)", UI.Colors.Blue, function()
+		doDash(s)
+	end, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -22), Size = UDim2.fromOffset(224, 62), TextSize = 21 })
+
+	-- Rotating tips bottom-centre.
+	s.tipLabel = UI.Label(gui, TIPS[1], 15, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(420, 28),
+		Font = UI.BodyFont, TextColor3 = UI.Colors.Muted,
+	})
+
+	table.insert(s.conns, UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or s.stopped then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.E then
+			doSteal(s)
+		elseif input.KeyCode == Enum.KeyCode.Q then
+			doDash(s)
+		end
+	end))
+end
+
+function C.Start(ctx)
+	if S then
+		C.Stop()
+	end
+	local s = {
+		ctx = ctx,
+		UI = ctx.UI,
+		seat = ctx.seatIndex,
+		conns = {},
+		markers = {},
+		rows = nil,
+		stashPos = {},
+		banked = {},
+		carried = {},
+		wanted = {},
+		leader = 0,
+		carryCap = R.CARRY_CAP,
+		phase = "ready",
+		endsAt = os.clock() + R.PLAY_TIME,
+		finalHeist = false,
+		over = false,
+		stopped = false,
+		dashReadyAt = 0,
+		raidReadyAt = 0,
+		lastFailToast = 0,
+		tipIdx = 1,
+		tipAt = os.clock() + 7,
+		camTween = nil,
+	}
+	for i = 1, #ctx.seats do
+		s.banked[i] = 0
+		s.carried[i] = 0
+	end
+	S = s
+	buildUI(s)
+
+	-- HUD update loop (10 Hz).
+	task.spawn(function()
+		while not s.stopped do
+			local now = os.clock()
+			updateButtons(s, now)
+			local myCarried = s.carried[s.seat] or 0
+			s.sackLabel.Text = ("🎒 Sack: %d / %d"):format(myCarried, s.carryCap)
+			s.sackLabel.TextColor3 = myCarried >= s.carryCap and s.UI.Colors.Orange or s.UI.Colors.Text
+			s.barFill.Size = UDim2.fromScale(math.clamp(myCarried / math.max(s.carryCap, 1), 0, 1), 1)
+			s.barFill.BackgroundColor3 = myCarried >= s.carryCap and s.UI.Colors.Orange or (myCarried >= s.carryCap * 0.7 and s.UI.Colors.Yellow or s.UI.Colors.Green)
+			s.bankLabel.Text = "🏠 Banked: " .. (s.banked[s.seat] or 0)
+
+			-- Home arrow points toward my sleigh relative to camera view.
+			local stHome = s.stashPos[s.seat]
+			local me = localRoot()
+			local cam = workspace.CurrentCamera
+			if stHome and me and cam and s.phase ~= "over" then
+				local toHome = flat(stHome - me.Position)
+				local dist = toHome.Magnitude
+				s.homeLabel.Text = dist <= R.BANK_RADIUS and "YOU'RE HOME — banking!" or ("Home: %dm (follow arrow)"):format(math.floor(dist))
+				if dist > 1 then
+					local right = flat(cam.CFrame.RightVector)
+					local fwd = flat(cam.CFrame.LookVector)
+					local dir = toHome.Unit
+					local angle = math.deg(math.atan2(dir:Dot(right), dir:Dot(fwd)))
+					s.homeArrow.Rotation = angle
+				end
+			end
+
+			if s.phase == "play" and now >= s.tipAt then
+				s.tipIdx = (s.tipIdx % #TIPS) + 1
+				s.tipLabel.Text = TIPS[s.tipIdx]
+				s.tipAt = now + 8
+			end
+			task.wait(0.1)
+		end
+	end)
+end
+
+local function startIntroCamera(s)
+	local cam = workspace.CurrentCamera
+	if not cam or s.stopped then
+		return
+	end
+	if s.camTween then
+		s.camTween:Cancel()
+	end
+	local origin = s.ctx.origin.Position
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.CFrame = CFrame.new(origin + Vector3.new(0, 165, 175), origin)
+	s.camTween = TweenService:Create(cam, TweenInfo.new(R.INTRO_TIME, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+		CFrame = CFrame.new(origin + Vector3.new(55, 95, 115), origin),
+	})
+	s.camTween:Play()
+end
+
+function C.OnEvent(msg: string, payload: any)
+	local s = S
+	if not s or s.stopped then
+		return
+	end
+	local UI = s.UI
+	local p = type(payload) == "table" and payload or {}
+
+	if msg == "setup" then
+		if type(p.stashes) == "table" then
+			for _, st in ipairs(p.stashes) do
+				if type(st) == "table" and type(st.seat) == "number" and typeof(st.pos) == "Vector3" then
+					s.stashPos[st.seat] = st.pos
+				end
+			end
+		end
+		if type(p.carryCap) == "number" then
+			s.carryCap = p.carryCap
+		end
+	elseif msg == "phase" then
+		if p.phase == "intro" then
+			s.phase = "intro"
+			s.endsAt = os.clock() + (tonumber(p.left) or R.INTRO_TIME)
+			s.phaseLabel.Text = "🦹 GET READY!"
+			s.phaseLabel.TextColor3 = UI.Colors.Gold
+			s.subLabel.Text = "Grab presents, rob sacks, raid sleighs!"
+			startIntroCamera(s)
+		elseif p.phase == "play" then
+			s.phase = "play"
+			s.endsAt = os.clock() + (tonumber(p.left) or R.PLAY_TIME)
+			s.phaseLabel.Text = "🦹 HEIST IN PROGRESS!"
+			s.phaseLabel.TextColor3 = C3(140, 255, 190)
+			s.subLabel.Text = "Walk over gifts • E steal • Q dash"
+			if s.camTween then
+				s.camTween:Cancel()
+				s.camTween = nil
+			end
+			restoreCam()
+			UI.Banner("🦹 STEAL THE MOST PRESENTS!", UI.Colors.Gold, 2)
+		end
+	elseif msg == "sync" then
+		if type(p.banked) == "table" then
+			for i = 1, #s.ctx.seats do
+				s.banked[i] = tonumber(p.banked[i]) or s.banked[i] or 0
+			end
+		end
+		if type(p.carried) == "table" then
+			for i = 1, #s.ctx.seats do
+				s.carried[i] = tonumber(p.carried[i]) or s.carried[i] or 0
+			end
+		end
+		if type(p.left) == "number" and s.phase == "play" and not s.over then
+			s.endsAt = os.clock() + p.left
+		end
+		s.leader = tonumber(p.leader) or 0
+		s.finalHeist = p.final == true or s.finalHeist
+		if s.finalHeist and s.phase == "play" and not s.over then
+			s.phaseLabel.Text = "🔥 FINAL HEIST — 2x STEALS!"
+			s.phaseLabel.TextColor3 = C3(255, 110, 80)
+		end
+		refreshScoreboard(s)
+	elseif msg == "banner" then
+		if type(p.text) == "string" then
+			UI.Banner(p.text, typeof(p.color) == "Color3" and p.color or UI.Colors.Gold, 2.2)
+			UI.Sound("swoosh", 0.5)
+		end
+	elseif msg == "airdrop" then
+		UI.Toast("🎁 Parachute presents are dropping across the village — grab the gold ones!", UI.Colors.Gold, 3.5)
+		UI.Sound("win", 0.35)
+	elseif msg == "final" then
+		UI.Sound("win", 0.6)
+		UI.Confetti(40)
+	elseif msg == "toast" then
+		if type(p.text) == "string" then
+			UI.Toast(p.text, UI.Colors.PanelLight, 2.5)
+		end
+	elseif msg == "stole" then
+		local amount = tonumber(p.amount) or 0
+		local thiefSeat, victimSeat = tonumber(p.seat), tonumber(p.victim)
+		if thiefSeat then
+			local r = rootOfSeat(s, thiefSeat)
+			if r then
+				markerAt(s, r.Position + Vector3.new(0, 2, 0), "+" .. amount .. " 🎁", C3(120, 255, 150), 1.3)
+			end
+		end
+		if p.kind == "stash" and victimSeat and s.stashPos[victimSeat] then
+			markerAt(s, s.stashPos[victimSeat] + Vector3.new(0, 5, 0), "🚨 -" .. amount, C3(255, 100, 90), 1.6)
+		elseif victimSeat then
+			local rv = rootOfSeat(s, victimSeat)
+			if rv then
+				markerAt(s, rv.Position + Vector3.new(0, 1, 0), "-" .. amount .. " 🎁", C3(255, 100, 100), 1.3)
+			end
+		end
+
+		if thiefSeat == s.seat then
+			-- I stole!
+			if p.kind == "stash" and victimSeat then
+				UI.Toast(("🏴‍☠️ Raided %s's sleigh for %d presents! Bank them!"):format(seatName(s, victimSeat), amount), UI.Colors.Gold, 2.4)
+				s.raidReadyAt = os.clock() + R.STASH_RAID_COOLDOWN
+				UI.Sound("win", 0.5)
+				UI.Confetti(35)
+			else
+				UI.Toast(("🤏 Snatched %d presents from %s!"):format(amount, victimSeat and seatName(s, victimSeat) or "a rival"), UI.Colors.Green, 1.8)
+				UI.Sound("coin", 0.6)
+			end
+		elseif victimSeat == s.seat then
+			-- I got robbed / raided!
+			if s.flash then
+				s.flash.BackgroundTransparency = 0.6
+				TweenService:Create(s.flash, TweenInfo.new(0.45), { BackgroundTransparency = 1 }):Play()
+			end
+			UI.Sound("bad", 0.5)
+			local who = thiefSeat and seatName(s, thiefSeat) or "Someone"
+			if p.kind == "stash" then
+				UI.Banner("🚨 YOUR SLEIGH WAS RAIDED!", UI.Colors.Red, 1.8)
+				UI.Toast(("🚨 %s stole %d from your sleigh! Chase them down!"):format(who, amount), UI.Colors.Red, 3)
+			else
+				UI.Toast(("😱 %s snatched %d from your sack!"):format(who, amount), UI.Colors.Red, 2.2)
+			end
+		end
+	elseif msg == "stealFail" then
+		local now = os.clock()
+		if type(p.reason) == "string" and now - s.lastFailToast > 1.6 then
+			s.lastFailToast = now
+			UI.Toast(p.reason, UI.Colors.Orange, 1.8)
+		end
+	elseif msg == "banked" then
+		local n = tonumber(p.n) or 0
+		s.UI.Sound("coin", 0.55)
+		if s.bankLabel then
+			UI.Pop(s.bankLabel, 1.2)
+			UI.Pop(s.barFill.Parent, 1.05)
+		end
+		if n >= 5 then
+			UI.Toast(("🏠 Nice haul! Banked +%d presents!"):format(n), UI.Colors.Green, 1.6)
+		end
+	elseif msg == "dashed" then
+		s.dashReadyAt = os.clock() + (tonumber(p.cd) or R.DASH_COOLDOWN)
+	elseif msg == "result" then
+		s.over = true
+		s.phase = "over"
+		s.phaseLabel.Text = "🏁 HEIST OVER"
+		s.phaseLabel.TextColor3 = UI.Colors.Gold
+		s.subLabel.Text = "Final scores below"
+		if s.camTween then
+			s.camTween:Cancel()
+			s.camTween = nil
+		end
+		restoreCam()
+		local winnerSeat = tonumber(p.winnerSeat)
+		if winnerSeat then
+			UI.Banner("🏆 " .. seatName(s, winnerSeat) .. " WINS THE HEIST!", UI.Colors.Gold, 3.2)
+			UI.Confetti(winnerSeat == s.seat and 180 or 90)
+			UI.Sound("win", 0.7)
+		end
+		if type(p.standings) == "table" then
+			-- Final order on the side scoreboard.
+			for rank, st in ipairs(p.standings) do
+				if type(st) == "table" and type(st.seat) == "number" and s.rows[st.seat] then
+					s.rows[st.seat].frame.LayoutOrder = rank
+					s.rows[st.seat].name.Text = ("%d  %s"):format(rank, seatName(s, st.seat))
+					s.rows[st.seat].score.Text = ("🏠%d"):format(tonumber(st.banked) or 0)
+					s.rows[st.seat].frame.BackgroundTransparency = st.seat == s.seat and 0.1 or 0.45
+				end
+			end
+		end
+		if s.stealBtn then
+			s.stealBtn.Visible = false
+		end
+		if s.dashBtn then
+			s.dashBtn.Visible = false
+		end
+	elseif msg == "CharacterRespawned" then
+		task.delay(0.3, function()
+			if S == s and not s.stopped and s.phase == "play" then
+				restoreCam()
+			end
+		end)
+	end
+end
+
+function C.Stop()
+	local s = S
+	if not s then
+		return
+	end
+	S = nil
+	s.stopped = true
+	if s.camTween then
+		s.camTween:Cancel()
+		s.camTween = nil
+	end
+	for _, c in ipairs(s.conns) do
+		c:Disconnect()
+	end
+	s.conns = {}
+	for _, m in ipairs(s.markers) do
+		if m.Parent then
+			m:Destroy()
+		end
+	end
+	s.markers = {}
+	if s.gui then
+		s.gui:Destroy()
+		s.gui = nil
+	end
+	restoreCam()
+end
+
+return C
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000034"><Properties><string name="Name">RealtyClient</string><ProtectedString name="Source"><![CDATA[-- Realty Rumble — client module: HUD, action buttons, property cards, card
 -- flips, live auctions, trades and a camera that follows the active token.
 
 local Players = game:GetService("Players")
@@ -32908,7 +36501,7 @@ function C.Stop()
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000031"><Properties><string name="Name">StackAttackClient</string><ProtectedString name="Source"><![CDATA[-- Stack Attack — client module: balcony camera, HUD, DROP button, steering
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000035"><Properties><string name="Name">StackAttackClient</string><ProtectedString name="Source"><![CDATA[-- Stack Attack — client module: balcony camera, HUD, DROP button, steering
 -- slider, turn timer, wind / topple / perfect feedback.
 -- The server owns the crane; we only send "slide" (target x) and "release".
 
@@ -33671,7 +37264,7 @@ function C.Stop()
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000032"><Properties><string name="Name">TriviaClient</string><ProtectedString name="Source"><![CDATA[-- Trivia Showdown — client module: question panel, answer buttons (tap or keys
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000036"><Properties><string name="Name">TriviaClient</string><ProtectedString name="Source"><![CDATA[-- Trivia Showdown — client module: question panel, answer buttons (tap or keys
 -- 1-4 / A-D), timer ring, power-ups, leaderboard, stage camera.
 -- The correct answer is only known after the server's "reveal" event.
 
@@ -34315,7 +37908,7 @@ function C.Stop()
 end
 
 return C
-]]></ProtectedString></Properties></Item></Item><Item class="Folder" referent="RBX00000037"><Properties><string name="Name">Hub</string></Properties><Item class="ModuleScript" referent="RBX00000034"><Properties><string name="Name">Flow</string><ProtectedString name="Source"><![CDATA[-- Screens that guide a player from joining to their next match: first-visit
+]]></ProtectedString></Properties></Item></Item><Item class="Folder" referent="RBX0000003C"><Properties><string name="Name">Hub</string></Properties><Item class="ModuleScript" referent="RBX00000038"><Properties><string name="Name">Flow</string><ProtectedString name="Source"><![CDATA[-- Screens that guide a player from joining to their next match: first-visit
 -- welcome, "how to play" cards, the results screen with Play Again / Next
 -- Game, and the "not enough coins" helper.
 
@@ -34614,7 +38207,7 @@ function Flow.NeedCoins(missing: number)
 end
 
 return Flow
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000035"><Properties><string name="Name">Rewards</string><ProtectedString name="Source"><![CDATA[-- REWARDS menu (daily streak + quests, playtime gifts, level rewards) and the
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000039"><Properties><string name="Name">Rewards</string><ProtectedString name="Source"><![CDATA[-- REWARDS menu (daily streak + quests, playtime gifts, level rewards) and the
 -- small quest tracker on the right of the hub HUD. Display only: the server
 -- (ProgressService / ShopService) counts and pays everything.
 
@@ -35128,7 +38721,323 @@ function Rewards.Init(deps)
 end
 
 return Rewards
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000036"><Properties><string name="Name">Seasonal</string><ProtectedString name="Source"><![CDATA[-- Client side of the winter event: snowfall around the camera while you're in
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003A"><Properties><string name="Name">Santa</string><ProtectedString name="Source"><![CDATA[-- Client side of Santa's surprise visits: a countdown pill in the hub HUD, the
+-- "santa" odds/info menu (opened from the pill or the plaza board), hiding the
+-- presents this player has already opened (each gift is per-player), and juicy
+-- reward popups where each present was unwrapped.
+
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local Santa = {}
+
+local d = nil -- deps: hud, makeModal, openPanel, join, request
+local body = nil
+local pill = nil
+local statusBig, statusSub = nil, nil
+
+local collected: { [string]: boolean } = {}
+local modelById: { [string]: Instance } = {}
+local origTrans = setmetatable({}, { __mode = "k" }) -- weak keys: destroyed parts GC freely
+
+local state = {
+	phase = "waiting", -- "waiting" | "warn" | "here" | "off"
+	nextIn = Config.Santa.interval,
+	endsIn = 0,
+	receivedAt = os.clock(),
+}
+
+local function fmtClock(sec: number): string
+	local s = math.max(0, math.ceil(sec))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+local function pctText(weight: number, total: number): string
+	local pct = (weight / math.max(total, 1)) * 100
+	local s = string.format("%.1f", pct)
+	s = s:gsub("%.0$", "")
+	return s .. "%"
+end
+
+local function applyStatus(p)
+	if type(p) ~= "table" or type(p.phase) ~= "string" then
+		return
+	end
+	state.phase = p.phase
+	state.nextIn = tonumber(p.nextIn) or 0
+	state.endsIn = tonumber(p.endsIn) or 0
+	state.receivedAt = os.clock()
+end
+
+local function refreshClocks()
+	if not pill or not pill.Parent then
+		return
+	end
+	local elapsed = os.clock() - state.receivedAt
+	local C = d.colors
+	if state.phase == "off" then
+		pill.Visible = false
+		if statusBig then
+			statusBig.Text = "❄️ Santa's visits are on holiday!"
+			statusSub.Text = "His visits run during Winter Game Night."
+		end
+		return
+	end
+	pill.Visible = true
+	if state.phase == "here" then
+		local left = math.max(0, state.endsIn - elapsed)
+		pill.Text = ("🎅 SANTA'S HERE!  %s"):format(fmtClock(left))
+		pill.BackgroundColor3 = C.Green
+		if statusBig then
+			statusBig.Text = "🎅 SANTA IS HERE RIGHT NOW!"
+			statusBig.TextColor3 = C.Green
+			statusSub.Text = left > 0 and ("He flies off in %s — walk over gifts to open them!"):format(fmtClock(left)) or "Santa is flying home — grab the presents he left behind!"
+		end
+	elseif state.phase == "warn" then
+		local left = math.max(0, state.nextIn - elapsed)
+		pill.Text = ("🎅 Santa incoming!  %s"):format(fmtClock(left))
+		pill.BackgroundColor3 = Color3.fromRGB(215, 55, 65)
+		if statusBig then
+			statusBig.Text = "🎅 SANTA IS ON HIS WAY!"
+			statusBig.TextColor3 = Color3.fromRGB(255, 110, 110)
+			statusSub.Text = ("Arriving in about %s! Get into the plaza!"):format(fmtClock(left))
+		end
+	else
+		local left = math.max(0, state.nextIn - elapsed)
+		pill.Text = ("🎅 Santa visit in %s"):format(fmtClock(left))
+		pill.BackgroundColor3 = C.PanelLight
+		if statusBig then
+			statusBig.Text = ("🎅 Next surprise visit: %s"):format(fmtClock(left))
+			statusBig.TextColor3 = C.Gold
+			statusSub.Text = ("Santa visits every %d minutes in the main lobby."):format(math.floor((Config.Santa.interval or 300) / 60))
+		end
+	end
+end
+
+local function buildModal()
+	body = d.makeModal("santa", "🎅 SANTA'S GIFT DROPS", 820, 600)
+	local box = body.Parent :: Frame
+	body.Position = UDim2.fromOffset(16, 68)
+	body.Size = UDim2.new(1, -32, 1, -84)
+
+	local content = Instance.new("Frame")
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.new(1, -8, 0, 0)
+	content.AutomaticSize = Enum.AutomaticSize.Y
+	content.Parent = body
+	d.UI.List(content, 10).VerticalAlignment = Enum.VerticalAlignment.Top
+	d.UI.Padding(content, 4)
+
+	local C = d.colors
+
+	-- Status card
+	local head = d.UI.Panel(content, { LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 108), BackgroundColor3 = Color3.fromRGB(42, 26, 38) })
+	statusBig = d.UI.Label(head, "🎅 Next surprise visit", 32, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 44), TextColor3 = C.Gold })
+	statusSub = d.UI.Label(head, "", 18, { Position = UDim2.fromOffset(12, 58), Size = UDim2.new(1, -24, 0, 40), Font = d.UI.BodyFont, TextColor3 = C.Muted })
+
+	-- How it works
+	local how = d.UI.Panel(content, { LayoutOrder = 2, Size = UDim2.new(1, -8, 0, 156), BackgroundColor3 = C.PanelLight })
+	d.UI.Label(how, "🎄  Santa circles the plaza on his sleigh and drops waves of parachute presents.", 19, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -28, 0, 42), Font = d.UI.BodyFont, TextXAlignment = Enum.TextXAlignment.Left })
+	d.UI.Label(how, "🎁  Walk over a gift to unwrap it — every player gets their own share of each gift!", 19, { Position = UDim2.fromOffset(16, 52), Size = UDim2.new(1, -28, 0, 42), Font = d.UI.BodyFont, TextXAlignment = Enum.TextXAlignment.Left })
+	d.UI.Label(how, "✨  Lots of small treats, and low odds for rare and EXCLUSIVE cosmetics:", 19, { Position = UDim2.fromOffset(16, 98), Size = UDim2.new(1, -28, 0, 44), Font = d.UI.BodyFont, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Yellow })
+
+	-- Odds list (exact percentages from Config.Santa.loot weights).
+	d.UI.Label(content, "🎲  ODDS PER PRESENT", 23, { LayoutOrder = 3, Size = UDim2.new(1, -8, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Gold })
+	local total = 0
+	for _, entry in ipairs(Config.Santa.loot) do
+		total += entry.weight
+	end
+	for i, entry in ipairs(Config.Santa.loot) do
+		local rar = Config.Rarities[entry.rarity] or Config.Rarities[1]
+		local isPool = entry.kind == "pool"
+		local row = d.UI.Panel(content, { LayoutOrder = 3 + i, Size = UDim2.new(1, -8, 0, isPool and 78 or 56), BackgroundColor3 = C.Panel })
+		local badge = d.UI.Label(row, rar.name, 14, { Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(122, 32), BackgroundTransparency = 0, BackgroundColor3 = C.Dark, TextColor3 = rar.color })
+		d.UI.Corner(badge, 8)
+		d.UI.Label(row, entry.label, 22, { Position = UDim2.fromOffset(148, isPool and 6 or 12), Size = UDim2.new(1, -310, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = entry.rarity >= 3 and rar.color or C.Text })
+		if isPool then
+			local sub = entry.pool == "exclusive"
+				and "Normally Robux-only! Only items you don't already own."
+				or "Random coin-shop item you don't own yet (300 coins if you own all)."
+			d.UI.Label(row, sub, 14, { Position = UDim2.fromOffset(148, 40), Size = UDim2.new(1, -280, 0, 28), Font = d.UI.BodyFont, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Muted })
+		end
+		d.UI.Label(row, pctText(entry.weight, total), 24, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, isPool and 22 or 14), Size = UDim2.fromOffset(108, 32), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = rar.color })
+	end
+
+	-- Rules note + buttons
+	d.UI.Label(content, "100% FREE — no Robux needed! You can open up to " .. tostring(Config.Santa.maxPerPlayer) .. " presents per Santa visit so everyone gets a turn.", 15, {
+		LayoutOrder = 50, Size = UDim2.new(1, -8, 0, 38), Font = d.UI.BodyFont, TextColor3 = C.Muted,
+	})
+	d.UI.Button(content, "🦹  PLAY PRESENT HEIST — STEAL THE MOST PRESENTS!", C.Green, function()
+		d.join("presentheist")
+	end, { LayoutOrder = 51, Size = UDim2.new(1, -8, 0, 64), TextSize = 24 })
+	d.UI.Button(content, "❄️  Winter Gift Hunt & Limited Items", C.Blue, function()
+		d.openPanel("news")
+	end, { LayoutOrder = 52, Size = UDim2.new(1, -8, 0, 50), TextSize = 20 })
+	local _ = box
+end
+
+local function setHidden(model: Instance)
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			if origTrans[desc] == nil then
+				origTrans[desc] = desc.Transparency
+			end
+			desc.Transparency = 1
+			desc.CanTouch = false
+		elseif desc:IsA("ParticleEmitter") or desc:IsA("PointLight") then
+			desc.Enabled = false
+		end
+	end
+end
+
+local function floatReward(pos: Vector3, text: string, color: Color3)
+	if typeof(pos) ~= "Vector3" then
+		return
+	end
+	local att = Instance.new("Attachment")
+	att.Name = "SantaRewardPopup"
+	att.Parent = workspace.Terrain
+	att.WorldPosition = pos
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(320, 50)
+	bb.AlwaysOnTop = true
+	bb.LightInfluence = 0
+	bb.MaxDistance = 120
+	bb.StudsOffset = Vector3.new(0, 2, 0)
+	bb.Parent = att
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.fromScale(1, 1)
+	l.Text = text
+	l.TextScaled = true
+	l.Font = Enum.Font.FredokaOne
+	l.TextColor3 = color
+	l.Parent = bb
+	local st = Instance.new("UIStroke")
+	st.Thickness = 3
+	st.Color = Color3.fromRGB(20, 14, 30)
+	st.Parent = l
+	TweenService:Create(bb, TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 9, 0) }):Play()
+	task.delay(0.95, function()
+		if l.Parent then
+			TweenService:Create(l, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
+	task.delay(1.55, function()
+		if att.Parent then
+			att:Destroy()
+		end
+	end)
+end
+
+local function watchDrops()
+	task.spawn(function()
+		local hub = workspace:WaitForChild("Hub", 30)
+		local drops = hub and hub:WaitForChild("SantaDrops", 30)
+		if not drops then
+			return
+		end
+		drops.ChildAdded:Connect(function(ch)
+			modelById[ch.Name] = ch
+			if collected[ch.Name] then
+				task.defer(setHidden, ch)
+			end
+		end)
+		drops.ChildRemoved:Connect(function(ch)
+			if modelById[ch.Name] == ch then
+				modelById[ch.Name] = nil
+			end
+		end)
+		for _, ch in ipairs(drops:GetChildren()) do
+			modelById[ch.Name] = ch
+			if collected[ch.Name] then
+				setHidden(ch)
+			end
+		end
+	end)
+end
+
+-- Returns true if msg was a Santa hub message.
+function Santa.OnEvent(msg: string, payload: any): boolean
+	if msg == "SantaStatus" then
+		applyStatus(payload)
+		return true
+	elseif msg == "SantaWarn" then
+		if d and d.hud.Enabled then
+			local secs = type(payload) == "table" and tonumber(payload.seconds) or 30
+			d.UI.Toast(("🎅 Santa's on his way! Arriving in ~%ds — head to the plaza!"):format(math.ceil(secs)), Color3.fromRGB(215, 55, 65), 3.5)
+			d.UI.Sound("swoosh", 0.4)
+		end
+		return true
+	elseif msg == "SantaArrive" then
+		if d and d.hud.Enabled then
+			d.UI.Banner("🎅 SANTA'S HERE! GRAB THE GIFTS!", Color3.fromRGB(255, 205, 70), 2.6)
+			d.UI.Confetti(70)
+			d.UI.Sound("win", 0.45)
+		end
+		return true
+	elseif msg == "SantaCollected" then
+		if type(payload) ~= "table" or type(payload.id) ~= "string" then
+			return true
+		end
+		collected[payload.id] = true
+		local m = modelById[payload.id]
+		if m and m.Parent then
+			setHidden(m)
+		end
+		local col = typeof(payload.color) == "Color3" and payload.color or Color3.new(1, 1, 1)
+		floatReward(payload.pos, payload.label or "Gift!", col)
+		local rar = tonumber(payload.rarity) or 1
+		if payload.big or rar >= 3 then
+			d.UI.Sound("win", 0.4)
+		else
+			d.UI.Sound("coin", 0.45)
+		end
+		if payload.big or rar >= 4 then
+			d.UI.Banner("🎁 " .. tostring(payload.label or "Rare gift!") .. "!", col, 2.6)
+			d.UI.Confetti(90)
+		end
+		return true
+	end
+	return false
+end
+
+function Santa.Init(deps)
+	d = deps
+	buildModal()
+	pill = d.UI.Button(d.hud, "🎅 Santa visit", d.colors.PanelLight, function()
+		d.openPanel("santa")
+	end, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.fromOffset(310, 44),
+		TextSize = 20,
+		Visible = false,
+	})
+	watchDrops()
+
+	task.spawn(function()
+		task.wait(1.5)
+		if d.request then
+			local res = d.request("GetSantaStatus")
+			if res and res.ok and type(res.status) == "table" then
+				applyStatus(res.status)
+			end
+		end
+	end)
+
+	task.spawn(function()
+		while pill and pill.Parent do
+			refreshClocks()
+			task.wait(0.5)
+		end
+	end)
+end
+
+return Santa
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000003B"><Properties><string name="Name">Seasonal</string><ProtectedString name="Source"><![CDATA[-- Client side of the winter event: snowfall around the camera while you're in
 -- the hub, twinkling tree lights, and hiding the gifts you already found.
 
 local RunService = game:GetService("RunService")
@@ -35271,4 +39180,4 @@ function Seasonal.Start(now: number)
 end
 
 return Seasonal
-]]></ProtectedString></Properties></Item></Item></Item></Item><Item class="Workspace" referent="RBX0000003A"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="TextChatService" referent="RBX0000003B"><Properties><string name="Name">TextChatService</string><token name="ChatVersion">1</token></Properties></Item></roblox>
+]]></ProtectedString></Properties></Item></Item></Item></Item><Item class="Workspace" referent="RBX0000003F"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="TextChatService" referent="RBX00000040"><Properties><string name="Name">TextChatService</string><token name="ChatVersion">1</token></Properties></Item></roblox>

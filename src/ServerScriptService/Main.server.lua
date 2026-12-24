@@ -18,6 +18,7 @@ local MatchService = require(Services:WaitForChild("MatchService"))
 local ShopService = require(Services:WaitForChild("ShopService"))
 local ProgressService = require(Services:WaitForChild("ProgressService"))
 local WinterWorld = require(Services:WaitForChild("WinterWorld"))
+local SantaWorld = require(Services:WaitForChild("SantaWorld"))
 
 Players.RespawnTime = 2
 
@@ -49,6 +50,17 @@ end
 
 local matchHandlers = MatchService.Init(DataService, HubWorld, ProgressService)
 local shopHandlers = ShopService.Init(DataService)
+-- Surprise Santa visits run in the main hub (needs Hub + DataService + ShopService).
+-- Isolated in pcall so a seasonal feature can never stop the game loading.
+local santaHandlers = {}
+do
+	local santaOk, santaRes = pcall(SantaWorld.Init, DataService, ShopService)
+	if santaOk and type(santaRes) == "table" then
+		santaHandlers = santaRes
+	elseif not santaOk then
+		warn("[GameNight] Santa visits failed:", santaRes)
+	end
+end
 HubWorld.StartLeaderboardLoop(function()
 	return ShopService.cachedTop or {}
 end)
@@ -75,7 +87,7 @@ Net.Get("HubRequest").OnServerInvoke = function(player: Player, req: any, data: 
 		DataService.Push(player)
 		return { ok = true }
 	end
-	local handler = matchHandlers[req] or shopHandlers[req] or progressHandlers[req]
+	local handler = matchHandlers[req] or shopHandlers[req] or progressHandlers[req] or santaHandlers[req]
 	if not handler then
 		return { ok = false }
 	end

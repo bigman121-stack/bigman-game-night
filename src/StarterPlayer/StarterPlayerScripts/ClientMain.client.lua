@@ -19,6 +19,7 @@ local HubFolder = script.Parent:WaitForChild("Hub")
 local Rewards = require(HubFolder:WaitForChild("Rewards"))
 local Flow = require(HubFolder:WaitForChild("Flow"))
 local Seasonal = require(HubFolder:WaitForChild("Seasonal"))
+local Santa = require(HubFolder:WaitForChild("Santa"))
 -- same neon rule as the server, for parts the game clients build locally
 require(Shared:WaitForChild("Style")).TameNeon(workspace)
 
@@ -876,6 +877,19 @@ do
 	end, { LayoutOrder = 20, Size = UDim2.fromOffset(240, 54), TextSize = 24 })
 end
 
+-- Santa's surprise visits: countdown pill + odds/info modal ("santa").
+Santa.Init({
+	hud = hud,
+	UI = UI,
+	colors = C,
+	makeModal = makeModal,
+	openPanel = function(name)
+		openPanel(name)
+	end,
+	join = join,
+	request = request,
+})
+
 -- ---------------------------------------------------------------- VIP shortcut
 local function promptVIP()
 	local pass = Monetization.Passes.VIP
@@ -1175,6 +1189,8 @@ HubEvent.OnClientEvent:Connect(function(msg, payload)
 		UI.Banner(payload.text, C.Gold, 2.5)
 		UI.Confetti(150)
 		UI.Sound("win")
+	elseif msg == "SantaStatus" or msg == "SantaWarn" or msg == "SantaArrive" or msg == "SantaCollected" then
+		Santa.OnEvent(msg, payload)
 	elseif msg == "MatchStart" then
 		startMatch(payload)
 	elseif msg == "MatchEnd" then

@@ -13,6 +13,7 @@ original names and art, all built from code.
 | Property-trading board game | **Realty Rumble**: original city, streets and decks ("Lucky Draw", "Town Hall"), "Payday", "Lockup", "Chill Zone" | The Monopoly name and mascot, street names like Boardwalk or Mayfair, "Chance", "Community Chest", "Go to Jail", "Free Parking" |
 | Chess (public domain) | **Giant Chess**: rules and engine written from scratch in Luau | No Stockfish or other GPL engine code. The website's Stockfish files are **not** used. |
 | Your own game | **Deadeye Shootout** | This is your own IP from bigmanai, so the boss names and flavour lines are reused on purpose |
+| Steal-the-most-presents holiday heist (mechanics only) | **Present Heist** (set in original **Pinemist Village** with generic bandit thieves) + generic **Santa's surprise visits** in the hub | The "Grinch" name and likeness, "Whoville"/"Who" characters, Max/Cindy-Lou names, Mt. Crumpit, book/film quotes, catchphrases and trade dress. Never put those words in player-facing text, store text or thumbnails. Santa Claus himself is a public-domain folklore figure; our model is an original blocky build. |
 
 Other things to keep in mind:
 
